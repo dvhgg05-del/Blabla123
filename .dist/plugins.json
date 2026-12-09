@@ -40,7 +40,7 @@
     "name": "OpenChapter",
     "site": "https://openchapter.io",
     "lang": "English",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/openchapter.js",
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/openchapter/icon.png"
   },
@@ -58,7 +58,7 @@
     "name": "Standard Ebooks",
     "site": "https://standardebooks.org",
     "lang": "English",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/standardebooks.js",
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/standardebooks/icon.png"
   },
