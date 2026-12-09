@@ -126,6 +126,22 @@ function headingName($: Cheerio$, el: any, index: number): string {
   // number ("I hope Mr. Bingley will like it. CHAPTER II."): keep the number.
   const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
   if (tail) name = tail[1];
+
+  // "CHAPTER I" is followed by its title in an <h3>/<h4>: keep both.
+  if (
+    /^(?:chapter|book|part|section|letter|canto|act)\b|^[IVXLCDM]+\.?$|^\d+\.?$/i.test(
+      name,
+    )
+  ) {
+    const next = $(el).next();
+    if (next.length && next.is('h3, h4')) {
+      const clone = next.clone();
+      clone.find('br').replaceWith(' ');
+      clone.find('.pagenum, [class*="pagenum"]').remove();
+      const subtitle = clean(clone.text());
+      if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+    }
+  }
   return name || 'Chapter ' + (index + 1);
 }
 
@@ -146,21 +162,71 @@ function tidy($: Cheerio$, root: any, id: string) {
   });
 }
 
-/**
- * The blurb on a book page is plain text without a stable class name, so it
- * is located by content: the smallest element holding the "automatically
- * generated summary" note, otherwise the text right above "Read online now".
- */
-function summaryOf($: Cheerio$): string {
-  const strip = (text: string) =>
-    clean(text)
-      .replace(/^QR code\s*/i, '')
-      .replace(/\(This is an automatically generated summary\.?\)/i, '')
-      .replace(/(\.\.\.|\u2026)?\s*Read more\b/gi, '')
-      .replace(/\s*Show less\b/gi, '')
-      .replace(/\s*Read online now\s*$/i, '')
-      .trim();
+/** Removes the widgets and notes that Gutenberg mixes into the blurb. */
+function cleanSummary(value: string): string {
+  return clean(value)
+    .replace(/^QR code\s*/i, '')
+    .replace(/\(?\s*This is an automatically generated summary\.?\s*\)?/gi, '')
+    .replace(/(\.\.\.|\u2026)?\s*Read more\b/gi, '')
+    .replace(/\s*Show less\b/gi, '')
+    .replace(/\s*Read online now\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
+function isUsefulSummary(text: string): boolean {
+  return (
+    text.length >= 25 &&
+    !/share on|toot\.|twitter\.com|download for free|e-?reader or reading app/i.test(
+      text,
+    )
+  );
+}
+
+/**
+ * Summary from the book's RDF record (/cache/epub/<id>/pg<id>.rdf). The
+ * catalogue stores it in <pgterms:marc520>, which is far more dependable than
+ * scraping the page layout.
+ */
+function summaryFromRdf(xml: string): string {
+  const found: string[] = [];
+  const pattern = /<pgterms:marc520[^>]*>([\s\S]*?)<\/pgterms:marc520>/gi;
+  let match = pattern.exec(xml);
+  while (match) {
+    let raw = match[1].replace(/^\s*<!\[CDATA\[/, '').replace(/\]\]>\s*$/, '');
+    // Decode the XML entities (&quot; &amp; ...) the same way HTML does.
+    raw = parseHTML('<p>' + raw + '</p>')('p').text();
+    const text = cleanSummary(raw);
+    if (isUsefulSummary(text) && found.indexOf(text) < 0) found.push(text);
+    match = pattern.exec(xml);
+  }
+  return found.join('\n\n');
+}
+
+/**
+ * Summary from the book page itself. The blurb has no stable class name, so
+ * several strategies are tried from most to least specific.
+ */
+function summaryFromPage($: Cheerio$): string {
+  // 1. Any element whose class or id mentions "summary": keep the longest
+  //    sensible text (a truncated copy is always shorter than the full one).
+  let best = '';
+  $('[class], [id]').each((_, el) => {
+    const label = ($(el).attr('class') || '') + ' ' + ($(el).attr('id') || '');
+    if (!/summary/i.test(label)) return;
+    if ($(el).is('table, tr, td, th, body, html')) return;
+    const text = cleanSummary($(el).text());
+    if (
+      text.length > best.length &&
+      text.length < 4000 &&
+      isUsefulSummary(text)
+    ) {
+      best = text;
+    }
+  });
+  if (best) return best;
+
+  // 2. The deepest element holding the "automatically generated summary" note.
   let found: any = null;
   $('body *').each((_, el) => {
     const text = $(el).text();
@@ -172,21 +238,26 @@ function summaryOf($: Cheerio$): string {
     }
   });
   if (found) {
-    const text = strip($(found).text());
-    if (text.length > 20) return text;
+    const text = cleanSummary($(found).text());
+    if (isUsefulSummary(text)) return text;
   }
 
+  // 3. The text right above the "Read online now" button. Headings, tables
+  //    and lists are never a blurb (the <h1> title sits there too).
   let result = '';
   $('a').each((_, a) => {
     if (result || !/read online now/i.test(clean($(a).text()))) return;
     $(a)
+      .parent()
       .prevAll()
+      .add($(a).prevAll())
       .each((__, sibling) => {
         if (result) return;
-        const text = strip($(sibling).text());
-        if (text.length > 60 && !/share on|toot\.|twitter\.com/i.test(text)) {
-          result = text;
-        }
+        const node = $(sibling);
+        if (node.is('h1, h2, h3, h4, table, ul, ol, nav, header')) return;
+        if (node.find('h1, h2, h3, h4, table, ul, ol').length) return;
+        const text = cleanSummary(node.text());
+        if (isUsefulSummary(text) && text.length >= 80) result = text;
       });
   });
   return result;
@@ -217,7 +288,7 @@ class GutenbergPlugin implements Plugin.PluginBase {
   name = 'Project Gutenberg';
   icon = 'src/en/gutenberg/icon.png';
   site = SITE;
-  version = '1.1.0';
+  version = '1.2.0';
 
   filters = {
     sort: {
@@ -243,6 +314,18 @@ class GutenbergPlugin implements Plugin.PluginBase {
           : PluginError.ChapterNotFound,
     });
     return response.text();
+  }
+
+  private async getRdfSummary(id: string): Promise<string> {
+    try {
+      const response = await fetchApi(
+        SITE + '/cache/epub/' + id + '/pg' + id + '.rdf',
+      );
+      if (!response.ok) return '';
+      return summaryFromRdf(await response.text());
+    } catch (e) {
+      return '';
+    }
   }
 
   private parseList(html: string): Plugin.NovelItem[] {
@@ -352,14 +435,38 @@ class GutenbergPlugin implements Plugin.PluginBase {
     });
     if (subjects.length) novel.genres = subjects.join(',');
 
-    const summary = summaryOf($);
-    const noted = rows['summary'] ? rows['summary'].join('\n\n') : '';
-    if (summary || noted) novel.summary = summary || noted;
+    const rdfPromise = this.getRdfSummary(id);
+    const chaptersPromise = this.parseChapterList(id);
+
+    const noted = rows['summary']
+      ? cleanSummary(rows['summary'].join('\n\n'))
+      : '';
+    const pageSummary = summaryFromPage($);
+    const rdfSummary = await rdfPromise;
+    let summary = rdfSummary || pageSummary || noted;
+    if (!summary) {
+      // Nothing published for this book: build a short description from the
+      // catalogue data so the novel page is never left blank.
+      const bits: string[] = [
+        novel.name + (novel.author ? ' by ' + novel.author : '') + '.',
+      ];
+      if (subjects.length)
+        bits.push('Subjects: ' + subjects.slice(0, 6).join('; ') + '.');
+      if (rows['language']) bits.push('Language: ' + rows['language'][0] + '.');
+      if (rows['release date'])
+        bits.push('Released: ' + rows['release date'][0] + '.');
+      if (rows['credits']) bits.push('Credits: ' + rows['credits'][0]);
+      summary = bits.join(' ');
+    }
+    novel.summary = summary;
 
     const coverSrc =
       $('img.cover-art').first().attr('src') ||
       $('meta[property="og:image"]').attr('content');
-    if (coverSrc && /cover/i.test(coverSrc)) novel.cover = absolute(coverSrc);
+    novel.cover =
+      coverSrc && /cover/i.test(coverSrc)
+        ? absolute(coverSrc)
+        : SITE + '/cache/epub/' + id + '/pg' + id + '.cover.medium.jpg';
 
     const info: { label: string; value: string }[] = [];
     if (rows['language'])
@@ -372,7 +479,7 @@ class GutenbergPlugin implements Plugin.PluginBase {
     }
     if (info.length) novel.info = info;
 
-    novel.chapters = await this.parseChapterList(id);
+    novel.chapters = await chaptersPromise;
     return novel;
   }
 

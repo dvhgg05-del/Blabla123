@@ -12,15 +12,18 @@ import { load as parseHTML } from 'cheerio';
 // OpenChapter (https://openchapter.io) - public-domain ebooks.
 //
 //  * Lists     : /top-books?view=list, /new-books?view=list, /category/<slug>
-//  * Book page : /<id>/<slug>   (id = 7 letters/digits)
-//  * Reader    : /reader/<id>   ("Read Now" button on the book page)
+//  * Book page : /<code>/<slug>   (code = 7 letters/digits)
+//  * Reader    : /reader/<code>   (rendered client-side, no usable markup)
 //
-// The reader markup could not be inspected while this was written (the site
-// blocks automated clients), so the reader is parsed without fixed selectors:
-// the main text block is the element holding the most paragraph text, and a
-// book is split into chapters at its headings (or at chapter links when the
-// reader offers them). A chapter path is "reader/<id>[?query]" or
-// "reader/<id>#<headingIndex>".
+// Every OpenChapter book is a Project Gutenberg ebook and the numeric
+// Gutenberg number is exposed on the book page (cover / og:image URLs look
+// like ".../book/17396/meta.jpg"). Chapters are therefore built from the
+// Gutenberg HTML edition of that book (split at its headings), which is plain
+// server-rendered HTML. If a book has no usable Gutenberg number the old
+// best-effort parsing of the reader page is used instead.
+//
+// A chapter path is "reader/<code>#pg<gutenbergId>:<headingIndex|txt>", or
+// "reader/<code>[?query]" / "reader/<code>#<headingIndex>" for the fallback.
 
 type Cheerio$ = ReturnType<typeof parseHTML>;
 
@@ -45,6 +48,109 @@ const CATEGORY_OPTIONS = [
     value: 'children-and-young-adult-reading',
   },
 ] as const;
+
+const PG = 'https://www.gutenberg.org';
+const SKIP_HEADING = /^(table of )?contents$/i;
+
+function isBoilerplate($: Cheerio$, el: any): boolean {
+  const node = $(el);
+  return (
+    node.is('#pg-header, #pg-footer, #pg-end-separator, #pg-machine-header') ||
+    node.hasClass('pg-boilerplate') ||
+    node.closest('.pg-boilerplate, #pg-header, #pg-footer').length > 0
+  );
+}
+
+/** <h2> (or <h3>) headings that cut a Gutenberg book into chapters. */
+function pgHeadings($: Cheerio$): { selector: string; elements: any[] } {
+  const collect = (selector: string) => {
+    const elements: any[] = [];
+    $(selector).each((_, el) => {
+      if (isBoilerplate($, el)) return;
+      const text = clean($(el).text());
+      if (!text || SKIP_HEADING.test(text)) return;
+      elements.push(el);
+    });
+    return elements;
+  };
+  const h2 = collect('h2');
+  const h3 = collect('h3');
+  if (h2.length >= 3) return { selector: 'h2', elements: h2 };
+  if (h3.length >= 3) return { selector: 'h3', elements: h3 };
+  if (h2.length >= 2) return { selector: 'h2', elements: h2 };
+  if (h3.length >= 2) return { selector: 'h3', elements: h3 };
+  return { selector: '', elements: [] };
+}
+
+function pgHeadingName($: Cheerio$, el: any, index: number): string {
+  const node = $(el).clone();
+  node.find('br').replaceWith(' ');
+  node.find('.pagenum, [class*="pagenum"]').remove();
+  let name = clean(node.text().replace(/\{[^}]*\}/g, ' '));
+  const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
+  if (tail) name = tail[1];
+  // "CHAPTER I" is followed by its title in an <h3>/<h4>: keep both.
+  if (
+    /^(?:chapter|book|part|section|letter|canto|act)\b|^[IVXLCDM]+\.?$|^\d+\.?$/i.test(
+      name,
+    )
+  ) {
+    const next = $(el).next();
+    if (next.length && next.is('h3, h4')) {
+      const clone = next.clone();
+      clone.find('br').replaceWith(' ');
+      clone.find('.pagenum, [class*="pagenum"]').remove();
+      const subtitle = clean(clone.text());
+      if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+    }
+  }
+  return name || 'Chapter ' + (index + 1);
+}
+
+function pgTidy($: Cheerio$, root: any, id: string) {
+  const scope = $(root);
+  scope.find('script, style, .pagenum, [class*="pagenum"]').remove();
+  scope.find('a[href^="#"]').each((_, el) => {
+    $(el).replaceWith($(el).html() || '');
+  });
+  scope.find('img').each((_, el) => {
+    const src = $(el).attr('src');
+    if (src && !/^(https?:)?\/\//i.test(src) && src.indexOf('data:') !== 0) {
+      $(el).attr(
+        'src',
+        PG + '/cache/epub/' + id + '/' + src.replace(/^\.?\//, ''),
+      );
+    }
+  });
+}
+
+function pgTextToHtml(text: string): string {
+  let body = text.replace(/\r\n?/g, '\n');
+  const start = body.search(
+    /\*\*\* ?START OF (?:THE|THIS) PROJECT GUTENBERG[^\n]*/i,
+  );
+  if (start >= 0) body = body.slice(body.indexOf('\n', start) + 1);
+  const end = body.search(/\*\*\* ?END OF (?:THE|THIS) PROJECT GUTENBERG/i);
+  if (end >= 0) body = body.slice(0, end);
+  const escape = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return body
+    .split(/\n{2,}/)
+    .map(block => clean(block))
+    .filter(Boolean)
+    .map(block => '<p>' + escape(block) + '</p>')
+    .join('\n');
+}
+
+/** The Gutenberg number: OpenChapter's asset URLs are ".../book/<id>/...". */
+function gutenbergId(html: string): string {
+  const meta = html.match(
+    /property=["']og:image["'][^>]*content=["'][^"']*\/book\/(\d+)\//i,
+  );
+  if (meta) return meta[1];
+  const any = html.match(/\/book\/(\d+)\/[^"'\s]*/i);
+  return any ? any[1] : '';
+}
 
 // "/vMVkDGo/the-secret-garden": a 7-character id followed by a slug.
 const BOOK_PATH = /^\/([A-Za-z0-9]{7})\/([A-Za-z0-9-]+)$/;
@@ -111,7 +217,16 @@ function textAfterHeading($: Cheerio$, label: RegExp): string {
       // Only leaf-most blocks, so nothing is counted twice.
       if (node.find('p, div, li').length) return;
       const text = clean(node.text());
-      if (text) parts.push(text);
+      if (!text) return;
+      // <p><span>x</span></p> would otherwise be counted twice.
+      for (let k = 0; k < parts.length; k++) {
+        if (parts[k].indexOf(text) >= 0) return;
+        if (text.indexOf(parts[k]) >= 0) {
+          parts[k] = text;
+          return;
+        }
+      }
+      parts.push(text);
     });
     if (parts.length) return parts.join('\n\n');
   }
@@ -166,7 +281,7 @@ class OpenChapterPlugin implements Plugin.PluginBase {
   name = 'OpenChapter';
   icon = 'src/en/openchapter/icon.png';
   site = SITE;
-  version = '2.0.0';
+  version = '2.1.0';
 
   filters = {
     category: {
@@ -256,12 +371,51 @@ class OpenChapterPlugin implements Plugin.PluginBase {
     );
   }
 
+  /** Chapters from the Gutenberg HTML edition; null if it can't be read. */
+  private async gutenbergChapters(
+    code: string,
+    gid: string,
+  ): Promise<Plugin.ChapterItem[] | null> {
+    const base = 'reader/' + code + '#pg' + gid + ':';
+    try {
+      const response = await fetchApi(
+        PG + '/cache/epub/' + gid + '/pg' + gid + '-images.html',
+      );
+      if (response.status === 404) {
+        const txt = await fetchApi(
+          PG + '/cache/epub/' + gid + '/pg' + gid + '.txt',
+        );
+        return txt.ok
+          ? [{ name: 'Full text', path: base + 'txt', chapterNumber: 1 }]
+          : null;
+      }
+      if (!response.ok) return null;
+      const $ = parseHTML(await response.text());
+      const { elements } = pgHeadings($);
+      if (!elements.length) {
+        return [{ name: 'Full text', path: base + '0', chapterNumber: 1 }];
+      }
+      return elements.map((el, index) => ({
+        name: pgHeadingName($, el, index),
+        path: base + index,
+        chapterNumber: index + 1,
+      }));
+    } catch (e) {
+      return null;
+    }
+  }
+
   private async parseChapterList(
     bookPath: string,
+    gid: string,
   ): Promise<Plugin.ChapterItem[]> {
     const id = bookPath.split('/')[0];
     const base = 'reader/' + id;
     const single = [{ name: 'Read', path: base, chapterNumber: 1 }];
+    if (gid) {
+      const fromGutenberg = await this.gutenbergChapters(id, gid);
+      if (fromGutenberg) return fromGutenberg;
+    }
     try {
       const response = await fetchApi(SITE + '/' + base, {
         headers: { Referer: SITE + '/' + bookPath },
@@ -312,7 +466,9 @@ class OpenChapterPlugin implements Plugin.PluginBase {
     const path = relative(novelPath).replace(/^\/+/, '');
     const response = await fetchApi(SITE + '/' + path);
     checkResponse(response, { notFoundCode: PluginError.NovelNotFound });
-    const $ = parseHTML(await response.text());
+    const bookHtml = await response.text();
+    const gid = gutenbergId(bookHtml);
+    const $ = parseHTML(bookHtml);
 
     const heading = $('h1').first();
     const novel: Plugin.SourceNovel = {
@@ -372,8 +528,59 @@ class OpenChapterPlugin implements Plugin.PluginBase {
     });
     if (info.length) novel.info = info;
 
-    novel.chapters = await this.parseChapterList(path);
+    novel.chapters = await this.parseChapterList(path, gid);
     return novel;
+  }
+
+  private async gutenbergChapter(gid: string, index: string): Promise<string> {
+    if (index === 'txt') {
+      const response = await fetchApi(
+        PG + '/cache/epub/' + gid + '/pg' + gid + '.txt',
+      );
+      checkResponse(response, { notFoundCode: PluginError.ChapterNotFound });
+      const html = pgTextToHtml(await response.text());
+      if (!html) throw createPluginError(PluginError.EmptyContent);
+      return html;
+    }
+    const response = await fetchApi(
+      PG + '/cache/epub/' + gid + '/pg' + gid + '-images.html',
+    );
+    checkResponse(response, { notFoundCode: PluginError.ChapterNotFound });
+    const $ = parseHTML(await response.text());
+    const { selector, elements } = pgHeadings($);
+
+    let output = '';
+    if (!elements.length) {
+      const body = $('body').clone();
+      body.find('#pg-header, #pg-footer, .pg-boilerplate').remove();
+      pgTidy($, body, gid);
+      output = body.html() || '';
+    } else {
+      const position = Math.min(
+        Math.max(parseInt(index, 10) || 0, 0),
+        elements.length - 1,
+      );
+      const heading = $(elements[position]);
+      const pieces: string[] = [$.html(heading)];
+      let stopped = false;
+      heading.nextUntil(selector).each((_, el) => {
+        if (stopped) return;
+        if (isBoilerplate($, el)) {
+          stopped = true;
+          return;
+        }
+        pieces.push($.html($(el)));
+      });
+      const holder = $('<div></div>');
+      holder.html(pieces.join('\n'));
+      pgTidy($, holder, gid);
+      output = holder.html() || '';
+    }
+    const probe = parseHTML('<div>' + output + '</div>');
+    if (!clean(probe('div').text()) && probe('img').length === 0) {
+      throw createPluginError(PluginError.EmptyContent);
+    }
+    return output;
   }
 
   async parseChapter(chapterPath: string): Promise<string> {
@@ -385,6 +592,10 @@ class OpenChapterPlugin implements Plugin.PluginBase {
       '',
     );
     const id = (target.match(/reader\/([A-Za-z0-9]{7})/) || [])[1] || '';
+
+    const pg = fragment.match(/^pg(\d+):(txt|\d+)$/);
+    if (pg) return this.gutenbergChapter(pg[1], pg[2]);
+
     const response = await fetchApi(SITE + '/' + target, {
       headers: { Referer: SITE + '/' },
     });
