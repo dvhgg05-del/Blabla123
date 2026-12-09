@@ -18,6 +18,15 @@
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/fenrealmblabla/icon.png"
   },
   {
+    "id": "gutenberg",
+    "name": "Project Gutenberg",
+    "site": "https://www.gutenberg.org",
+    "lang": "English",
+    "version": "1.0.0",
+    "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/gutenberg.js",
+    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/gutenberg/icon.png"
+  },
+  {
     "id": "novelpiaglobal",
     "name": "Novelpia Global",
     "site": "https://global.novelpia.com",
@@ -27,6 +36,15 @@
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/novelpiaglobal/icon.png"
   },
   {
+    "id": "openchapter",
+    "name": "OpenChapter",
+    "site": "https://openchapter.io",
+    "lang": "English",
+    "version": "1.0.0",
+    "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/openchapter.js",
+    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/openchapter/icon.png"
+  },
+  {
     "id": "ranobeapp",
     "name": "Ranobe",
     "site": "https://staging.ranobe.app",
@@ -34,6 +52,15 @@
     "version": "1.2.0",
     "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/ranobeapp.js",
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/ranobeapp/icon.png"
+  },
+  {
+    "id": "standardebooks",
+    "name": "Standard Ebooks",
+    "site": "https://standardebooks.org",
+    "lang": "English",
+    "version": "1.0.0",
+    "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/standardebooks.js",
+    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/standardebooks/icon.png"
   },
   {
     "id": "toastytranslations",
