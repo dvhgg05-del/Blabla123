@@ -217,7 +217,7 @@ class GutenbergPlugin implements Plugin.PluginBase {
   name = 'Project Gutenberg';
   icon = 'src/en/gutenberg/icon.png';
   site = SITE;
-  version = '1.0.0';
+  version = '1.1.0';
 
   filters = {
     sort: {
