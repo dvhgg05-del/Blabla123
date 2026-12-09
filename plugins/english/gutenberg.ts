@@ -121,7 +121,12 @@ function headingName($: Cheerio$, el: any, index: number): string {
   const node = $(el).clone();
   node.find('br').replaceWith(' ');
   node.find('.pagenum, [class*="pagenum"]').remove();
-  return clean(node.text()) || 'Chapter ' + (index + 1);
+  let name = clean(node.text().replace(/\{[^}]*\}/g, ' '));
+  // Illustrated editions put the picture caption in front of the chapter
+  // number ("I hope Mr. Bingley will like it. CHAPTER II."): keep the number.
+  const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
+  if (tail) name = tail[1];
+  return name || 'Chapter ' + (index + 1);
 }
 
 function tidy($: Cheerio$, root: any, id: string) {
@@ -139,6 +144,52 @@ function tidy($: Cheerio$, root: any, id: string) {
       );
     }
   });
+}
+
+/**
+ * The blurb on a book page is plain text without a stable class name, so it
+ * is located by content: the smallest element holding the "automatically
+ * generated summary" note, otherwise the text right above "Read online now".
+ */
+function summaryOf($: Cheerio$): string {
+  const strip = (text: string) =>
+    clean(text)
+      .replace(/^QR code\s*/i, '')
+      .replace(/\(This is an automatically generated summary\.?\)/i, '')
+      .replace(/(\.\.\.|\u2026)?\s*Read more\b/gi, '')
+      .replace(/\s*Show less\b/gi, '')
+      .replace(/\s*Read online now\s*$/i, '')
+      .trim();
+
+  let found: any = null;
+  $('body *').each((_, el) => {
+    const text = $(el).text();
+    if (
+      /automatically generated summary/i.test(text) &&
+      clean(text).length > 80
+    ) {
+      found = el;
+    }
+  });
+  if (found) {
+    const text = strip($(found).text());
+    if (text.length > 20) return text;
+  }
+
+  let result = '';
+  $('a').each((_, a) => {
+    if (result || !/read online now/i.test(clean($(a).text()))) return;
+    $(a)
+      .prevAll()
+      .each((__, sibling) => {
+        if (result) return;
+        const text = strip($(sibling).text());
+        if (text.length > 60 && !/share on|toot\.|twitter\.com/i.test(text)) {
+          result = text;
+        }
+      });
+  });
+  return result;
 }
 
 function textToHtml(text: string): string {
@@ -301,12 +352,7 @@ class GutenbergPlugin implements Plugin.PluginBase {
     });
     if (subjects.length) novel.genres = subjects.join(',');
 
-    const summary = clean(
-      $('.summary-text-container .summary-text, .summary-text').first().text(),
-    )
-      .replace(/\(This is an automatically generated summary\.?\)/i, '')
-      .replace(/(\.\.\.)?\s*Read more\s*Show less\s*$/i, '')
-      .trim();
+    const summary = summaryOf($);
     const noted = rows['summary'] ? rows['summary'].join('\n\n') : '';
     if (summary || noted) novel.summary = summary || noted;
 
