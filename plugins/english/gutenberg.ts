@@ -19,7 +19,7 @@ import { load as parseHTML } from 'cheerio';
 // A Gutenberg book is a single HTML file, so chapters are produced by
 // splitting that file at its <h2> (or <h3>) headings. A chapter path is
 // "<bookId>/<headingIndex>"; parseNovel and parseChapter use the same
-// `findHeadings` helper so the indexes always agree.
+// `findSections` helper so the indexes always agree.
 
 const SITE = 'https://www.gutenberg.org';
 const PAGE_SIZE = 25;
@@ -46,8 +46,6 @@ const LANGUAGE_OPTIONS = [
   { label: 'Chinese', value: 'zh' },
   { label: 'Greek', value: 'el' },
 ] as const;
-
-const SKIP_HEADING = /^(table of )?contents$/i;
 
 type Cheerio$ = ReturnType<typeof parseHTML>;
 
@@ -84,6 +82,23 @@ function formatAuthor(raw: string): string {
   return value;
 }
 
+// <<book-sections>> (identical in gutenberg.ts and openchapter.ts)
+const CONTENTS_HEADING =
+  /^(table of )?contents?\b|^sisällys|^table des mati|^inhalt|^[ií]ndice|^indice|^inhoud|^innehåll|^indhold|^sommaire|^obsah|^spis tre/i;
+const PART_HEADING =
+  /^(book|part|volume|vol\.|section|act|canto|livre|partie|teil|libro)\b/i;
+const NUMBERED_HEADING =
+  /^(chapter|ch\.|chapitre|kapitel|cap[ií]tulo|capitolo|[IVXLCDM]+\.?|\d+\.?)(\s|$)/i;
+
+interface BookSection {
+  name: string;
+  render: () => string;
+}
+
+function shorten(name: string): string {
+  return name.length > 110 ? name.slice(0, 107).trimEnd() + '…' : name;
+}
+
 function isBoilerplate($: Cheerio$, el: any): boolean {
   const node = $(el);
   return (
@@ -93,59 +108,107 @@ function isBoilerplate($: Cheerio$, el: any): boolean {
   );
 }
 
+function headingText($: Cheerio$, el: any): string {
+  const node = $(el).clone();
+  node.find('br').replaceWith(' ');
+  node.find('.pagenum, [class*="pagenum"]').remove();
+  return clean(node.text().replace(/\{[^}]*\}/g, ' '));
+}
+
 /**
- * Finds the headings used to cut the book into chapters. <h2> is preferred,
- * <h3> is used when a book only has those. Returns the selector and elements.
+ * Modern Gutenberg HTML wraps every chapter in <div class="chapter">. Empty
+ * wrappers that only hold a part title ("BOOK I.") are folded into the names
+ * of the chapters that follow instead of becoming empty chapters.
  */
-function findHeadings($: Cheerio$): { selector: string; elements: any[] } {
+function sectionsFromDivs($: Cheerio$): BookSection[] {
+  const sections: BookSection[] = [];
+  let prefix = '';
+  $('div.chapter').each((_, el) => {
+    const unit = $(el);
+    if (isBoilerplate($, el) || unit.parents('.chapter').length) return;
+    const heading = unit.find('h1, h2, h3, h4, h5, h6').first();
+    const title = heading.length ? headingText($, heading) : '';
+    if (CONTENTS_HEADING.test(title)) return;
+    const text = clean(unit.text());
+    const hasImage = unit.find('img').length > 0;
+    if (!text && !hasImage) return;
+    if (title && text.length - title.length < 20 && !hasImage) {
+      if (PART_HEADING.test(title)) prefix = title.replace(/[.:]\s*$/, '');
+      return;
+    }
+    let name = title || 'Section ' + (sections.length + 1);
+    if (prefix && NUMBERED_HEADING.test(name)) name = prefix + ' – ' + name;
+    sections.push({ name: shorten(name), render: () => $.html(unit) });
+  });
+  return sections;
+}
+
+/** Older books: cut at <h2> (or <h3>) headings that are siblings of the text. */
+function sectionsFromHeadings($: Cheerio$): BookSection[] {
   const collect = (selector: string) => {
     const elements: any[] = [];
     $(selector).each((_, el) => {
       if (isBoilerplate($, el)) return;
-      const text = clean($(el).text());
-      if (!text || SKIP_HEADING.test(text)) return;
+      const text = headingText($, el);
+      if (!text || CONTENTS_HEADING.test(text)) return;
       elements.push(el);
     });
     return elements;
   };
   const h2 = collect('h2');
   const h3 = collect('h3');
-  if (h2.length >= 3) return { selector: 'h2', elements: h2 };
-  if (h3.length >= 3) return { selector: 'h3', elements: h3 };
-  if (h2.length >= 2) return { selector: 'h2', elements: h2 };
-  if (h3.length >= 2) return { selector: 'h3', elements: h3 };
-  return { selector: '', elements: [] };
-}
+  let selector = '';
+  let elements: any[] = [];
+  if (h2.length >= 3) [selector, elements] = ['h2', h2];
+  else if (h3.length >= 3) [selector, elements] = ['h3', h3];
+  else if (h2.length >= 2) [selector, elements] = ['h2', h2];
+  else if (h3.length >= 2) [selector, elements] = ['h3', h3];
+  if (!elements.length) return [];
 
-function headingName($: Cheerio$, el: any, index: number): string {
-  const node = $(el).clone();
-  node.find('br').replaceWith(' ');
-  node.find('.pagenum, [class*="pagenum"]').remove();
-  let name = clean(node.text().replace(/\{[^}]*\}/g, ' '));
-  // Illustrated editions put the picture caption in front of the chapter
-  // number ("I hope Mr. Bingley will like it. CHAPTER II."): keep the number.
-  const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
-  if (tail) name = tail[1];
-
-  // "CHAPTER I" is followed by its title in an <h3>/<h4>: keep both.
-  if (
-    /^(?:chapter|book|part|section|letter|canto|act)\b|^[IVXLCDM]+\.?$|^\d+\.?$/i.test(
-      name,
-    )
-  ) {
-    const next = $(el).next();
-    if (next.length && next.is('h3, h4')) {
-      const clone = next.clone();
-      clone.find('br').replaceWith(' ');
-      clone.find('.pagenum, [class*="pagenum"]').remove();
-      const subtitle = clean(clone.text());
-      if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+  // Deeper headings right after the chapter number hold its title.
+  const deeper = selector === 'h2' ? 'h3, h4, h5, h6' : 'h4, h5, h6';
+  const nameOf = (el: any, index: number): string => {
+    let name = headingText($, el);
+    // Illustrated editions put the picture caption in front of the chapter
+    // number ("I hope Mr. Bingley will like it. CHAPTER II."): keep the number.
+    const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
+    if (tail) name = tail[1];
+    if (PART_HEADING.test(name) || NUMBERED_HEADING.test(name)) {
+      const next = $(el).next();
+      if (next.length && next.is(deeper)) {
+        const subtitle = headingText($, next);
+        if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+      }
     }
-  }
-  return name || 'Chapter ' + (index + 1);
+    return shorten(name || 'Chapter ' + (index + 1));
+  };
+
+  return elements.map((el, index) => ({
+    name: nameOf(el, index),
+    render: () => {
+      const heading = $(el);
+      const pieces: string[] = [$.html(heading)];
+      let stopped = false;
+      heading.nextUntil(selector).each((__, sibling) => {
+        if (stopped) return;
+        if (isBoilerplate($, sibling)) {
+          stopped = true;
+          return;
+        }
+        pieces.push($.html($(sibling)));
+      });
+      return pieces.join('\n');
+    },
+  }));
 }
 
-function tidy($: Cheerio$, root: any, id: string) {
+function findSections($: Cheerio$): BookSection[] {
+  const byDiv = sectionsFromDivs($);
+  return byDiv.length >= 2 ? byDiv : sectionsFromHeadings($);
+}
+
+/** Makes a chunk of Gutenberg HTML self-contained for the reader. */
+function tidyBook($: Cheerio$, root: any, id: string) {
   const scope = $(root);
   scope.find('script, style, .pagenum, [class*="pagenum"]').remove();
   scope.find('a[href^="#"]').each((_, el) => {
@@ -156,11 +219,33 @@ function tidy($: Cheerio$, root: any, id: string) {
     if (src && !/^(https?:)?\/\//i.test(src) && src.indexOf('data:') !== 0) {
       $(el).attr(
         'src',
-        SITE + '/cache/epub/' + id + '/' + src.replace(/^\.?\//, ''),
+        'https://www.gutenberg.org/cache/epub/' +
+          id +
+          '/' +
+          src.replace(/^\.?\//, ''),
       );
     }
   });
 }
+
+/** HTML of one section (or the whole body when the book has none). */
+function renderSection($: Cheerio$, index: number, id: string): string {
+  const sections = findSections($);
+  let html = '';
+  if (!sections.length) {
+    const body = $('body').clone();
+    body.find('#pg-header, #pg-footer, .pg-boilerplate').remove();
+    html = body.html() || '';
+  } else {
+    const position = Math.min(Math.max(index || 0, 0), sections.length - 1);
+    html = sections[position].render();
+  }
+  const holder = $('<div></div>');
+  holder.html(html);
+  tidyBook($, holder, id);
+  return holder.html() || '';
+}
+// <</book-sections>>
 
 /** Removes the widgets and notes that Gutenberg mixes into the blurb. */
 function cleanSummary(value: string): string {
@@ -204,63 +289,34 @@ function summaryFromRdf(xml: string): string {
 }
 
 /**
- * Summary from the book page itself. The blurb has no stable class name, so
- * several strategies are tried from most to least specific.
+ * Summary from the book page. The page shows the blurb inside
+ * `.summary-text-container`, split in two: the visible start and a hidden
+ * `.toggle-content` tail (which ends with the "automatically generated"
+ * note). Reading the container gives both halves; reading only the element
+ * that holds the note gives just the tail.
  */
 function summaryFromPage($: Cheerio$): string {
-  // 1. Any element whose class or id mentions "summary": keep the longest
-  //    sensible text (a truncated copy is always shorter than the full one).
-  let best = '';
-  $('[class], [id]').each((_, el) => {
-    const label = ($(el).attr('class') || '') + ' ' + ($(el).attr('id') || '');
-    if (!/summary/i.test(label)) return;
-    if ($(el).is('table, tr, td, th, body, html')) return;
-    const text = cleanSummary($(el).text());
-    if (
-      text.length > best.length &&
-      text.length < 4000 &&
-      isUsefulSummary(text)
-    ) {
-      best = text;
-    }
-  });
-  if (best) return best;
-
-  // 2. The deepest element holding the "automatically generated summary" note.
-  let found: any = null;
-  $('body *').each((_, el) => {
-    const text = $(el).text();
-    if (
-      /automatically generated summary/i.test(text) &&
-      clean(text).length > 80
-    ) {
-      found = el;
-    }
-  });
-  if (found) {
-    const text = cleanSummary($(found).text());
+  const container = $('.summary-text-container').first();
+  if (container.length) {
+    const text = cleanSummary(container.text());
     if (isUsefulSummary(text)) return text;
   }
 
-  // 3. The text right above the "Read online now" button. Headings, tables
-  //    and lists are never a blurb (the <h1> title sits there too).
-  let result = '';
-  $('a').each((_, a) => {
-    if (result || !/read online now/i.test(clean($(a).text()))) return;
-    $(a)
-      .parent()
-      .prevAll()
-      .add($(a).prevAll())
-      .each((__, sibling) => {
-        if (result) return;
-        const node = $(sibling);
-        if (node.is('h1, h2, h3, h4, table, ul, ol, nav, header')) return;
-        if (node.find('h1, h2, h3, h4, table, ul, ol').length) return;
-        const text = cleanSummary(node.text());
-        if (isUsefulSummary(text) && text.length >= 80) result = text;
-      });
+  // Layout changed: any other sizeable element whose class/id says "summary".
+  let best = '';
+  $('[class], [id]').each((_, el) => {
+    const node = $(el);
+    const label = (node.attr('class') || '') + ' ' + (node.attr('id') || '');
+    if (!/summary/i.test(label)) return;
+    if (node.is('summary, details, table, tr, td, th, body, html')) return;
+    if (node.closest('details, .download-section, #download_options').length)
+      return;
+    const text = cleanSummary(node.text());
+    if (text.length >= 60 && text.length < 4000 && text.length > best.length) {
+      best = text;
+    }
   });
-  return result;
+  return best;
 }
 
 function textToHtml(text: string): string {
@@ -331,19 +387,37 @@ class GutenbergPlugin implements Plugin.PluginBase {
   private parseList(html: string): Plugin.NovelItem[] {
     const $ = parseHTML(html);
     const novels: Plugin.NovelItem[] = [];
+    const seen: Record<string, boolean> = {};
+    const add = (id: string, name: string, cover?: string) => {
+      if (!id || !name || seen[id]) return;
+      seen[id] = true;
+      novels.push({ name, path: id, cover: absolute(cover) });
+    };
+    // Classic search results.
     $('li.booklink').each((_, el) => {
       const link = $(el).find('a.link').first();
-      const href = link.attr('href') || '';
-      const match = href.match(/\/ebooks\/(\d+)/);
+      const match = (link.attr('href') || '').match(/\/ebooks\/(\d+)/);
       if (!match) return;
-      const name = clean(link.find('.title').first().text());
-      if (!name) return;
-      novels.push({
-        name,
-        path: match[1],
-        cover: absolute($(el).find('img.cover-thumb').first().attr('src')),
-      });
+      add(
+        match[1],
+        clean(link.find('.title').first().text()),
+        $(el).find('img.cover-thumb').first().attr('src'),
+      );
     });
+    // Card layout: <a href=".../ebooks/80011" title="Rocambole 5" ...>.
+    if (!novels.length) {
+      $('a[href]').each((_, el) => {
+        const link = $(el);
+        const match = (link.attr('href') || '').match(/\/ebooks\/(\d+)\/?$/);
+        if (!match) return;
+        const name = clean(
+          link.attr('title') ||
+            link.find('.cover_title').first().text() ||
+            link.find('.title').first().text(),
+        ).replace(/\s+by\s+.*$/i, '');
+        add(match[1], name, link.find('img').first().attr('src'));
+      });
+    }
     return novels;
   }
 
@@ -435,15 +509,12 @@ class GutenbergPlugin implements Plugin.PluginBase {
     });
     if (subjects.length) novel.genres = subjects.join(',');
 
-    const rdfPromise = this.getRdfSummary(id);
     const chaptersPromise = this.parseChapterList(id);
 
-    const noted = rows['summary']
-      ? cleanSummary(rows['summary'].join('\n\n'))
-      : '';
-    const pageSummary = summaryFromPage($);
-    const rdfSummary = await rdfPromise;
-    let summary = rdfSummary || pageSummary || noted;
+    let summary =
+      summaryFromPage($) ||
+      (rows['summary'] ? cleanSummary(rows['summary'].join('\n\n')) : '');
+    if (!summary) summary = await this.getRdfSummary(id);
     if (!summary) {
       // Nothing published for this book: build a short description from the
       // catalogue data so the novel page is never left blank.
@@ -453,6 +524,8 @@ class GutenbergPlugin implements Plugin.PluginBase {
       if (subjects.length)
         bits.push('Subjects: ' + subjects.slice(0, 6).join('; ') + '.');
       if (rows['language']) bits.push('Language: ' + rows['language'][0] + '.');
+      if (rows['original publication'])
+        bits.push('Originally published: ' + rows['original publication'][0]);
       if (rows['release date'])
         bits.push('Released: ' + rows['release date'][0] + '.');
       if (rows['credits']) bits.push('Credits: ' + rows['credits'][0]);
@@ -492,12 +565,12 @@ class GutenbergPlugin implements Plugin.PluginBase {
     }
     checkResponse(response, { notFoundCode: PluginError.NovelNotFound });
     const $ = parseHTML(await response.text());
-    const { elements } = findHeadings($);
-    if (!elements.length) {
+    const sections = findSections($);
+    if (!sections.length) {
       return [{ name: 'Full text', path: id + '/0', chapterNumber: 1 }];
     }
-    return elements.map((el, index) => ({
-      name: headingName($, el, index),
+    return sections.map((section, index) => ({
+      name: section.name,
       path: id + '/' + index,
       chapterNumber: index + 1,
     }));
@@ -523,36 +596,7 @@ class GutenbergPlugin implements Plugin.PluginBase {
       'chapter',
     );
     const $ = parseHTML(html);
-    const { selector, elements } = findHeadings($);
-
-    let output = '';
-    if (!elements.length) {
-      // No usable headings: return the whole book body without boilerplate.
-      const body = $('body').clone();
-      body.find('#pg-header, #pg-footer, .pg-boilerplate').remove();
-      tidy($, body, id);
-      output = body.html() || '';
-    } else {
-      const position = Math.min(
-        Math.max(parseInt(index, 10) || 0, 0),
-        elements.length - 1,
-      );
-      const heading = $(elements[position]);
-      const pieces: string[] = [$.html(heading)];
-      let stopped = false;
-      heading.nextUntil(selector).each((_, el) => {
-        if (stopped) return;
-        if (isBoilerplate($, el)) {
-          stopped = true;
-          return;
-        }
-        pieces.push($.html($(el)));
-      });
-      const holder = $('<div></div>');
-      holder.html(pieces.join('\n'));
-      tidy($, holder, id);
-      output = holder.html() || '';
-    }
+    const output = renderSection($, parseInt(index, 10) || 0, id);
 
     const probe = parseHTML('<div>' + output + '</div>');
     const hasText = clean(probe('div').text()).length > 0;

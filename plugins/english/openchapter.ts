@@ -50,7 +50,22 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 const PG = 'https://www.gutenberg.org';
-const SKIP_HEADING = /^(table of )?contents$/i;
+// <<book-sections>> (identical in gutenberg.ts and openchapter.ts)
+const CONTENTS_HEADING =
+  /^(table of )?contents?\b|^sisällys|^table des mati|^inhalt|^[ií]ndice|^indice|^inhoud|^innehåll|^indhold|^sommaire|^obsah|^spis tre/i;
+const PART_HEADING =
+  /^(book|part|volume|vol\.|section|act|canto|livre|partie|teil|libro)\b/i;
+const NUMBERED_HEADING =
+  /^(chapter|ch\.|chapitre|kapitel|cap[ií]tulo|capitolo|[IVXLCDM]+\.?|\d+\.?)(\s|$)/i;
+
+interface BookSection {
+  name: string;
+  render: () => string;
+}
+
+function shorten(name: string): string {
+  return name.length > 110 ? name.slice(0, 107).trimEnd() + '…' : name;
+}
 
 function isBoilerplate($: Cheerio$, el: any): boolean {
   const node = $(el);
@@ -61,53 +76,107 @@ function isBoilerplate($: Cheerio$, el: any): boolean {
   );
 }
 
-/** <h2> (or <h3>) headings that cut a Gutenberg book into chapters. */
-function pgHeadings($: Cheerio$): { selector: string; elements: any[] } {
+function headingText($: Cheerio$, el: any): string {
+  const node = $(el).clone();
+  node.find('br').replaceWith(' ');
+  node.find('.pagenum, [class*="pagenum"]').remove();
+  return clean(node.text().replace(/\{[^}]*\}/g, ' '));
+}
+
+/**
+ * Modern Gutenberg HTML wraps every chapter in <div class="chapter">. Empty
+ * wrappers that only hold a part title ("BOOK I.") are folded into the names
+ * of the chapters that follow instead of becoming empty chapters.
+ */
+function sectionsFromDivs($: Cheerio$): BookSection[] {
+  const sections: BookSection[] = [];
+  let prefix = '';
+  $('div.chapter').each((_, el) => {
+    const unit = $(el);
+    if (isBoilerplate($, el) || unit.parents('.chapter').length) return;
+    const heading = unit.find('h1, h2, h3, h4, h5, h6').first();
+    const title = heading.length ? headingText($, heading) : '';
+    if (CONTENTS_HEADING.test(title)) return;
+    const text = clean(unit.text());
+    const hasImage = unit.find('img').length > 0;
+    if (!text && !hasImage) return;
+    if (title && text.length - title.length < 20 && !hasImage) {
+      if (PART_HEADING.test(title)) prefix = title.replace(/[.:]\s*$/, '');
+      return;
+    }
+    let name = title || 'Section ' + (sections.length + 1);
+    if (prefix && NUMBERED_HEADING.test(name)) name = prefix + ' – ' + name;
+    sections.push({ name: shorten(name), render: () => $.html(unit) });
+  });
+  return sections;
+}
+
+/** Older books: cut at <h2> (or <h3>) headings that are siblings of the text. */
+function sectionsFromHeadings($: Cheerio$): BookSection[] {
   const collect = (selector: string) => {
     const elements: any[] = [];
     $(selector).each((_, el) => {
       if (isBoilerplate($, el)) return;
-      const text = clean($(el).text());
-      if (!text || SKIP_HEADING.test(text)) return;
+      const text = headingText($, el);
+      if (!text || CONTENTS_HEADING.test(text)) return;
       elements.push(el);
     });
     return elements;
   };
   const h2 = collect('h2');
   const h3 = collect('h3');
-  if (h2.length >= 3) return { selector: 'h2', elements: h2 };
-  if (h3.length >= 3) return { selector: 'h3', elements: h3 };
-  if (h2.length >= 2) return { selector: 'h2', elements: h2 };
-  if (h3.length >= 2) return { selector: 'h3', elements: h3 };
-  return { selector: '', elements: [] };
-}
+  let selector = '';
+  let elements: any[] = [];
+  if (h2.length >= 3) [selector, elements] = ['h2', h2];
+  else if (h3.length >= 3) [selector, elements] = ['h3', h3];
+  else if (h2.length >= 2) [selector, elements] = ['h2', h2];
+  else if (h3.length >= 2) [selector, elements] = ['h3', h3];
+  if (!elements.length) return [];
 
-function pgHeadingName($: Cheerio$, el: any, index: number): string {
-  const node = $(el).clone();
-  node.find('br').replaceWith(' ');
-  node.find('.pagenum, [class*="pagenum"]').remove();
-  let name = clean(node.text().replace(/\{[^}]*\}/g, ' '));
-  const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
-  if (tail) name = tail[1];
-  // "CHAPTER I" is followed by its title in an <h3>/<h4>: keep both.
-  if (
-    /^(?:chapter|book|part|section|letter|canto|act)\b|^[IVXLCDM]+\.?$|^\d+\.?$/i.test(
-      name,
-    )
-  ) {
-    const next = $(el).next();
-    if (next.length && next.is('h3, h4')) {
-      const clone = next.clone();
-      clone.find('br').replaceWith(' ');
-      clone.find('.pagenum, [class*="pagenum"]').remove();
-      const subtitle = clean(clone.text());
-      if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+  // Deeper headings right after the chapter number hold its title.
+  const deeper = selector === 'h2' ? 'h3, h4, h5, h6' : 'h4, h5, h6';
+  const nameOf = (el: any, index: number): string => {
+    let name = headingText($, el);
+    // Illustrated editions put the picture caption in front of the chapter
+    // number ("I hope Mr. Bingley will like it. CHAPTER II."): keep the number.
+    const tail = name.match(/^.+?\s+((?:CHAPTER|Chapter)\s+[IVXLCDM\d]+\.?)$/);
+    if (tail) name = tail[1];
+    if (PART_HEADING.test(name) || NUMBERED_HEADING.test(name)) {
+      const next = $(el).next();
+      if (next.length && next.is(deeper)) {
+        const subtitle = headingText($, next);
+        if (subtitle && subtitle.length < 140) name = name + ': ' + subtitle;
+      }
     }
-  }
-  return name || 'Chapter ' + (index + 1);
+    return shorten(name || 'Chapter ' + (index + 1));
+  };
+
+  return elements.map((el, index) => ({
+    name: nameOf(el, index),
+    render: () => {
+      const heading = $(el);
+      const pieces: string[] = [$.html(heading)];
+      let stopped = false;
+      heading.nextUntil(selector).each((__, sibling) => {
+        if (stopped) return;
+        if (isBoilerplate($, sibling)) {
+          stopped = true;
+          return;
+        }
+        pieces.push($.html($(sibling)));
+      });
+      return pieces.join('\n');
+    },
+  }));
 }
 
-function pgTidy($: Cheerio$, root: any, id: string) {
+function findSections($: Cheerio$): BookSection[] {
+  const byDiv = sectionsFromDivs($);
+  return byDiv.length >= 2 ? byDiv : sectionsFromHeadings($);
+}
+
+/** Makes a chunk of Gutenberg HTML self-contained for the reader. */
+function tidyBook($: Cheerio$, root: any, id: string) {
   const scope = $(root);
   scope.find('script, style, .pagenum, [class*="pagenum"]').remove();
   scope.find('a[href^="#"]').each((_, el) => {
@@ -118,11 +187,33 @@ function pgTidy($: Cheerio$, root: any, id: string) {
     if (src && !/^(https?:)?\/\//i.test(src) && src.indexOf('data:') !== 0) {
       $(el).attr(
         'src',
-        PG + '/cache/epub/' + id + '/' + src.replace(/^\.?\//, ''),
+        'https://www.gutenberg.org/cache/epub/' +
+          id +
+          '/' +
+          src.replace(/^\.?\//, ''),
       );
     }
   });
 }
+
+/** HTML of one section (or the whole body when the book has none). */
+function renderSection($: Cheerio$, index: number, id: string): string {
+  const sections = findSections($);
+  let html = '';
+  if (!sections.length) {
+    const body = $('body').clone();
+    body.find('#pg-header, #pg-footer, .pg-boilerplate').remove();
+    html = body.html() || '';
+  } else {
+    const position = Math.min(Math.max(index || 0, 0), sections.length - 1);
+    html = sections[position].render();
+  }
+  const holder = $('<div></div>');
+  holder.html(html);
+  tidyBook($, holder, id);
+  return holder.html() || '';
+}
+// <</book-sections>>
 
 function pgTextToHtml(text: string): string {
   let body = text.replace(/\r\n?/g, '\n');
@@ -391,12 +482,12 @@ class OpenChapterPlugin implements Plugin.PluginBase {
       }
       if (!response.ok) return null;
       const $ = parseHTML(await response.text());
-      const { elements } = pgHeadings($);
-      if (!elements.length) {
+      const sections = findSections($);
+      if (!sections.length) {
         return [{ name: 'Full text', path: base + '0', chapterNumber: 1 }];
       }
-      return elements.map((el, index) => ({
-        name: pgHeadingName($, el, index),
+      return sections.map((section, index) => ({
+        name: section.name,
         path: base + index,
         chapterNumber: index + 1,
       }));
@@ -547,35 +638,7 @@ class OpenChapterPlugin implements Plugin.PluginBase {
     );
     checkResponse(response, { notFoundCode: PluginError.ChapterNotFound });
     const $ = parseHTML(await response.text());
-    const { selector, elements } = pgHeadings($);
-
-    let output = '';
-    if (!elements.length) {
-      const body = $('body').clone();
-      body.find('#pg-header, #pg-footer, .pg-boilerplate').remove();
-      pgTidy($, body, gid);
-      output = body.html() || '';
-    } else {
-      const position = Math.min(
-        Math.max(parseInt(index, 10) || 0, 0),
-        elements.length - 1,
-      );
-      const heading = $(elements[position]);
-      const pieces: string[] = [$.html(heading)];
-      let stopped = false;
-      heading.nextUntil(selector).each((_, el) => {
-        if (stopped) return;
-        if (isBoilerplate($, el)) {
-          stopped = true;
-          return;
-        }
-        pieces.push($.html($(el)));
-      });
-      const holder = $('<div></div>');
-      holder.html(pieces.join('\n'));
-      pgTidy($, holder, gid);
-      output = holder.html() || '';
-    }
+    const output = renderSection($, parseInt(index, 10) || 0, gid);
     const probe = parseHTML('<div>' + output + '</div>');
     if (!clean(probe('div').text()) && probe('img').length === 0) {
       throw createPluginError(PluginError.EmptyContent);
