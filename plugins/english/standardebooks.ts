@@ -107,6 +107,9 @@ function titleFromSlug(slug: string): string {
  * "<book>/text/". Returns '' for links that are not chapter pages.
  */
 function chapterFile(book: string, href: string): string {
+  // The single-page reader's table of contents links to ".../single-page#id".
+  const fragment = String(href).match(/\/text\/single-page#([^?#]+)$/);
+  if (fragment) return decodeURIComponent(fragment[1]);
   const target = relative(href);
   if (!target) return '';
   let file: string;
@@ -120,6 +123,96 @@ function chapterFile(book: string, href: string): string {
   file = file.replace(/\.x?html?$/i, '').replace(/\/+$/, '');
   if (!file || file === 'single-page' || /[/:]/.test(file)) return '';
   return file;
+}
+
+/** Bare numerals in the contents ("IV", "12") become "Chapter IV". */
+function chapterLabel(name: string): string {
+  return /^(?:[IVXLCDM]+|\d+)\.?$/.test(name) ? 'Chapter ' + name : name;
+}
+
+/** Cleans a chapter fragment in place so it reads well in the app. */
+function tidyNode($: Cheerio$, node: any) {
+  const scope = $(node);
+  scope.find('script, style, noscript, nav, form, button').remove();
+  // Links point at other pages of the site and would be dead in the reader;
+  // the "↩" links in the endnotes lead nowhere useful at all.
+  scope.find('a').each((_, el) => {
+    const link = $(el);
+    if (/backlink/.test(link.attr('epub:type') || '')) {
+      link.remove();
+      return;
+    }
+    link.replaceWith(link.html() || '');
+  });
+  scope.find('img').each((_, el) => {
+    const src = $(el).attr('src');
+    if (src) $(el).attr('src', absolute(src) || src);
+  });
+}
+
+interface BookDocument {
+  book: string;
+  order: { id: string; name: string }[];
+  sections: Record<string, string>;
+}
+
+// The single-page edition is large (about 1 MB for a long novel), so it is
+// downloaded and split into chapters only once per book.
+let singlePageCache: BookDocument | null = null;
+
+/**
+ * The whole book from /text/single-page: <main> holds one
+ * <section id="chapter-1"> per file, where the id is the file name below
+ * /text/, plus a <nav epub:type="toc"> with the chapter names.
+ */
+async function loadSinglePage(book: string): Promise<BookDocument | null> {
+  if (singlePageCache && singlePageCache.book === book) return singlePageCache;
+  try {
+    const response = await fetchApi(SITE + '/' + book + '/text/single-page');
+    if (!response.ok) return null;
+    const $ = parseHTML(await response.text());
+    const main = $('main').first();
+    const root = main.length ? main : $('body');
+
+    const names: Record<string, string> = {};
+    const tocOrder: string[] = [];
+    $('nav')
+      .filter((_, nav) => /\btoc\b/.test($(nav).attr('epub:type') || ''))
+      .first()
+      .find('a')
+      .each((_, a) => {
+        const id = chapterFile(book, $(a).attr('href') || '');
+        const name = clean($(a).text());
+        if (id && name && !names[id]) {
+          names[id] = name;
+          tocOrder.push(id);
+        }
+      });
+
+    const sections: Record<string, string> = {};
+    const found: string[] = [];
+    root.children('section[id], article[id]').each((_, el) => {
+      const id = $(el).attr('id') || '';
+      if (!id) return;
+      if (!names[id]) {
+        names[id] = clean($(el).find('h1, h2, h3').first().text());
+      }
+      tidyNode($, el);
+      sections[id] = $.html($(el));
+      found.push(id);
+    });
+
+    const ids = tocOrder.length ? tocOrder : found;
+    const doc: BookDocument = {
+      book,
+      sections,
+      order: ids.map(id => ({ id, name: names[id] || titleFromSlug(id) })),
+    };
+    singlePageCache = doc;
+    return doc;
+  } catch (e) {
+    return null;
+  }
 }
 
 /** The "Description" block, without the patron banner shown inside it. */
@@ -177,7 +270,7 @@ class StandardEbooksPlugin implements Plugin.PluginBase {
   name = 'Standard Ebooks';
   icon = 'src/en/standardebooks/icon.png';
   site = SITE;
-  version = '2.0.0';
+  version = '2.1.0';
 
   filters = {
     sort: {
@@ -278,7 +371,7 @@ class StandardEbooksPlugin implements Plugin.PluginBase {
           if (!file || seen[file] || SKIPPED_FILES.test(file)) return;
           seen[file] = true;
           chapters.push({
-            name: clean($(a).text()) || titleFromSlug(file),
+            name: chapterLabel(clean($(a).text())) || titleFromSlug(file),
             path: book + '/text/' + file,
             chapterNumber: chapters.length + 1,
           });
@@ -286,6 +379,21 @@ class StandardEbooksPlugin implements Plugin.PluginBase {
       }
     } catch (e) {
       // Fall through to the single-page fallback below.
+    }
+    if (!chapters.length) {
+      // No usable contents page: use the table of contents of the
+      // single-page edition.
+      const doc = await loadSinglePage(book);
+      if (doc) {
+        doc.order.forEach(entry => {
+          if (SKIPPED_FILES.test(entry.id)) return;
+          chapters.push({
+            name: chapterLabel(entry.name),
+            path: book + '/text/' + entry.id,
+            chapterNumber: chapters.length + 1,
+          });
+        });
+      }
     }
     if (!chapters.length) {
       chapters.push({
@@ -360,25 +468,44 @@ class StandardEbooksPlugin implements Plugin.PluginBase {
 
   async parseChapter(chapterPath: string): Promise<string> {
     const path = normalizePath(chapterPath);
+    const match = path.match(/^(ebooks\/.+?)\/text\/([^/]+)$/);
+    const book = match ? match[1] : '';
+    const file = match ? match[2] : '';
+
+    // A single chapter page, if the site serves one for this file.
+    if (match && file !== 'single-page') {
+      try {
+        const response = await fetchApi(SITE + '/' + path);
+        if (response.ok) {
+          const html = this.extractPage(parseHTML(await response.text()));
+          if (html) return html;
+        }
+      } catch (e) {
+        // Fall through to the single-page edition.
+      }
+      const doc = await loadSinglePage(book);
+      if (doc && doc.sections[file]) return doc.sections[file];
+      throw createPluginError(PluginError.ChapterNotFound);
+    }
+
     const response = await fetchApi(SITE + '/' + path);
     checkResponse(response, { notFoundCode: PluginError.ChapterNotFound });
     const $ = parseHTML(await response.text());
+    // The whole book: drop the front/back matter that is not story text.
+    $(
+      '#titlepage, #halftitlepage, #imprint, #colophon, #uncopyright, #loi',
+    ).remove();
+    const html = this.extractPage($);
+    if (!html) throw createPluginError(PluginError.EmptyContent);
+    return html;
+  }
 
-    $('script, style, noscript, nav, form, button').remove();
+  /** Readable HTML of a page, or '' when there is nothing to read. */
+  private extractPage($: Cheerio$): string {
     $('body > header, body > footer, #site-header, #site-footer').remove();
-    // Links point at other pages of the site and would be dead in the reader.
-    $('a').each((_, el) => {
-      $(el).replaceWith($(el).html() || '');
-    });
-    $('img').each((_, el) => {
-      const src = $(el).attr('src');
-      if (src) $(el).attr('src', absolute(src) || src);
-    });
-
     const root = $('main').length ? $('main').first() : $('body');
-    if (clean(root.text()).length < 20 && !root.find('img').length) {
-      throw createPluginError(PluginError.EmptyContent);
-    }
+    tidyNode($, root);
+    if (clean(root.text()).length < 20 && !root.find('img').length) return '';
     return root.html() || '';
   }
 

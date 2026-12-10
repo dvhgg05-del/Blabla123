@@ -4,6 +4,7 @@
 //   gutenberg 1251  = Le Morte d'Arthur (modern <div class="chapter"> layout)
 //   gutenberg 80011 = Rocambole 5 (older <h2> + <h5> layout, no summary)
 //   openchapter vMVkDGo = The Secret Garden (= Gutenberg 17396)
+//   standardebooks ann-radcliffe/the-italian (single-page edition trimmed to a few chapters)
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert';
@@ -24,7 +25,7 @@ function load(file, routes) {
   const stubs = {
     cheerio,
     '@libs/novelStatus': { NovelStatus: { Ongoing: 'Ongoing', Completed: 'Completed' } },
-    '@libs/filterInputs': { FilterTypes: { Picker: 'Picker' } },
+    '@libs/filterInputs': { FilterTypes: { Picker: 'Picker', CheckboxGroup: 'CheckboxGroup' } },
     '@libs/pluginError': {
       PluginError: { NovelNotFound: 'NovelNotFound', ChapterNotFound: 'ChapterNotFound', EmptyContent: 'EmptyContent' },
       checkResponse: (res, opts = {}) => {
@@ -138,6 +139,63 @@ const ocRoutes = gutenbergUp => url => {
   const n = await oc.parseNovel('vMVkDGo/the-secret-garden');
   assert.strictEqual(n.chapters.length, 1);
   assert.strictEqual(n.chapters[0].path, 'reader/vMVkDGo');
+}
+
+
+// ----------------------------------------------------------- standardebooks
+const seFile = '.dist/plugins/english/standardebooks.js';
+const BOOK = 'ebooks/ann-radcliffe/the-italian';
+const seRoutes = extra => url => {
+  const hit = extra?.(url);
+  if (hit !== undefined) return hit;
+  if (url.includes('/ebooks?')) return { body: fx('standardebooks-list.html') };
+  if (url.endsWith('/' + BOOK)) return { body: fx('standardebooks-book-the-italian.html') };
+  if (url.endsWith('/text/single-page')) return { body: fx('standardebooks-single-page.trimmed.html') };
+  return undefined; // the /text contents page and chapter pages were not captured
+};
+
+{
+  const se = load(seFile, seRoutes());
+  const list = await se.popularNovels(1, { showLatestNovels: false, filters: {} });
+  assert.strictEqual(list.length, 12);
+  assert.ok(list.some(x => x.path === BOOK && x.name === 'The Italian'));
+
+  const n = await se.parseNovel(BOOK);
+  assert.strictEqual(n.name, 'The Italian');
+  assert.strictEqual(n.author, 'Ann Radcliffe');
+  assert.strictEqual(n.genres, 'Fiction');
+  assert.ok(n.summary.startsWith('Vincentio di Vivaldi, the only son and heir'), n.summary);
+  assert.ok(!/patron|donat/i.test(n.summary), 'banner text in description');
+
+  // No contents page available: chapters come from the single-page TOC.
+  const names = n.chapters.map(c => c.name);
+  assert.strictEqual(names.length, 37);
+  assert.deepStrictEqual(names.slice(0, 4), ['Epigraph', 'Prologue', 'Chapter I', 'Chapter II']);
+  assert.strictEqual(names.at(-1), 'Endnotes');
+  assert.ok(!names.some(x => /titlepage|imprint|colophon|uncopyright/i.test(x)), 'front matter listed');
+  assert.strictEqual(n.chapters[2].path, BOOK + '/text/chapter-1');
+
+  const ch1 = await se.parseChapter(n.chapters[2].path);
+  assert.ok(/It was in the church of San Lorenzo at Naples/.test(ch1), 'chapter 1 text');
+  assert.ok(!/Table of Contents|Colophon/.test(ch1) && !/<a[ >]/.test(ch1), 'chapter not tidied');
+  const notes = await se.parseChapter(n.chapters.at(-1).path);
+  assert.ok(!/\u21a9/.test(notes), 'endnote backlink left in');
+  await assert.rejects(() => se.parseChapter(BOOK + '/text/no-such-file'));
+}
+
+{
+  // ASSUMED markup (the real /text page was not captured): a contents page
+  // that links to per-chapter pages is used when it exists.
+  const se = load(seFile, seRoutes(url => {
+    if (url.endsWith('/' + BOOK + '/text'))
+      return { body: '<ol><li><a href="/' + BOOK + '/text/chapter-1">I</a></li><li><a href="https://standardebooks.org/' + BOOK + '/text/imprint">Imprint</a></li></ol>' };
+    if (url.endsWith('/text/chapter-1'))
+      return { body: '<html><body><header>Back</header><main><section id="chapter-1"><p>' + 'Page text. '.repeat(10) + '</p></section></main></body></html>' };
+    return undefined;
+  }));
+  const n = await se.parseNovel(BOOK);
+  assert.deepStrictEqual(n.chapters.map(c => c.name), ['Chapter I']);
+  assert.ok(/Page text\./.test(await se.parseChapter(n.chapters[0].path)));
 }
 
 console.log('books smoke test: OK');
