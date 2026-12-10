@@ -372,7 +372,7 @@ class OpenChapterPlugin implements Plugin.PluginBase {
   name = 'OpenChapter';
   icon = 'src/en/openchapter/icon.png';
   site = SITE;
-  version = '2.1.0';
+  version = '2.2.0';
 
   filters = {
     category: {
