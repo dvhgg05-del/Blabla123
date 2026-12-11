@@ -270,7 +270,7 @@ class StandardEbooksPlugin implements Plugin.PluginBase {
   name = 'Standard Ebooks';
   icon = 'src/en/standardebooks/icon.png';
   site = SITE;
-  version = '2.1.0';
+  version = '2.1.1';
 
   filters = {
     sort: {

@@ -41,7 +41,8 @@ const published = ids.map(id => {
     lang: item.lang,
     version: item.version,
     url: `${root}/.dist/plugins/english/${id}.js`,
-    iconUrl: `${root}/.dist/static/src/en/${id}/icon.png`,
+    // ?v= makes the app refetch the icon whenever the plugin version changes.
+    iconUrl: `${root}/.dist/static/src/en/${id}/icon.png?v=${item.version}`,
   };
 });
 
