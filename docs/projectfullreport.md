@@ -1,9 +1,9 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Last updated:** 2026-12-13
-**Reflects repo state:** `main` after the v2.0.0 removal commit (baseline v1.0.0 was `main` @ `c0fb196`)
-**Companion file:** `docs/projectsystemdescription.md` (v2.0.0)
+**Reflects repo state:** `main` after the v2.1.0 fix batch (v2.0.0 = `ef06ff6`, v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectsystemdescription.md` (v2.1.0)
 
 ---
 
@@ -15,7 +15,7 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.0.0** |
+| Current project version | **2.1.0** |
 | Plugins published | 6 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
 | Last commit | 2026-12-11 |
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.1.0 | 2026-12-13 | Fix batch: known issues KI-001…KI-008 addressed. `defaultCover` removed from 3 plugins (cmellesecondson 1.2.3, novelpiaglobal 2.2.1, toastytranslations 1.2.1); CI pins upstream, ignores doc-only pushes, runs the ebook smoke test; new `live-check.yml` and `release.yml` workflows; placeholder files and stale branch deleted. Published set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1 |
 | 2.0.0 | 2026-12-13 | **Removed** `fenrealmblabla` and `ranobeapp` plugins (sources, icons, Fenrir smoke test, CI step). Published set: cmellesecondson 1.2.2, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.0 |
 | 1.0.0 | 2026-12-13 | Documentation baseline: created `docs/projectfullreport.md`, `docs/projectsystemdescription.md`, `whole structure and format/structure.md`. Repo state: 8 plugins (cmellesecondson 1.2.2, fenrealmblabla 1.1.3, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, ranobeapp 1.2.0, standardebooks 2.1.1, toastytranslations 1.2.0) |
 
@@ -40,21 +41,29 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 
 | ID | Name | Status | Introduced in | Last verified in | Removed in | Components | Notes |
 |---|---|---|---|---|---|---|---|
-| F-001 | Plugin: CMelle – Second Son of a Mage Family (`cmellesecondson`) | Working | plugin 1.1.0 (2026-10-05) | v1.0.0 (build only) | — | C-001, C-009 | Single-novel WordPress blog source; current plugin v1.2.2; uses deprecated `defaultCover` (KI-002) |
+| F-001 | Plugin: CMelle – Second Son of a Mage Family (`cmellesecondson`) | Working | plugin 1.1.0 (2026-10-05) | v1.0.0 (build only) | — | C-001, C-009 | Single-novel WordPress blog source; current plugin v1.2.3 (2.1.0: `defaultCover` removed, cover left unset when none); covered by `smoke-test.mjs` |
 | F-002 | Plugin: Fenrir Realm (Blabla) (`fenrealmblabla`) — browse, search, novel + chapter list, filters (status/sort/genres), `hideLocked` setting | **Removed** | plugin 1.0.0 (2026-10-25) | v1.0.0 (build + smoke test) | 2.0.0 | C-002, C-009 | Last working plugin v1.1.3. Restore: see R-003 |
 | F-003 | Fenrir encrypted-chapter reading (read-token → `fr_read` cookie → AES-GCM decrypt, TipTap→HTML, decoy/honeypot cleanup) | **Removed** | plugin 1.1.x (first in git: 1.1.1, 2026-10-25) | v1.0.0 (smoke test) | 2.0.0 | C-002, C-012 | Self-contained AES/SHA/UTF-8/base64 helpers (no TextEncoder/atob). Site may change crypto at any time |
 | F-004 | Plugin: Project Gutenberg (`gutenberg`) — catalogue, sort/language filters, metadata + summary, chapters split from HTML edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-003, C-013, C-009 | Current plugin v1.3.1 |
-| F-005 | Plugin: Novelpia Global (`novelpiaglobal`) — ranking/all/originals/edited/completed, tag include/exclude, optional login cookies | Working | plugin 1.1.0 (2026-10-03) | v1.0.0 (build + smoke test) | — | C-004, C-012, C-009 | Current plugin v1.7.0; uses deprecated `defaultCover`; version line 2.x was published then abandoned (KI-004) |
+| F-005 | Plugin: Novelpia Global (`novelpiaglobal`) — ranking/all/originals/edited/completed, tag include/exclude, optional login cookies | Working | plugin 1.1.0 (2026-10-03) | v1.0.0 (build + smoke test) | — | C-004, C-012, C-009 | Current plugin v2.2.1 (2.1.0: `defaultCover` removed; version set above the abandoned 2.0.0–2.2.0 line so every install sees an update, KI-004) |
 | F-006 | Plugin: OpenChapter (`openchapter`) — category lists, chapters built from Gutenberg edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-005, C-013, C-009 | Current plugin v2.2.1 |
 | F-007 | Plugin: Ranobe (`ranobeapp`) — needs Cookie setting; volume text from EPUB; optional illustrations | **Removed** | plugin 1.0.0 (2026-10-13) | v1.0.0 (build only) | 2.0.0 | C-006, C-009 | Last working plugin v1.2.0. Restore: see R-004 |
 | F-008 | Plugin: Standard Ebooks (`standardebooks`) — sort/subject filters, TOC or single-page chapters, endnote tidy | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-007, C-013, C-009 | Current plugin v2.1.1 |
-| F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v1.0.0 (build only) | — | C-008, C-009 | Current plugin v1.2.0; no automated test; uses deprecated `defaultCover` |
-| F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v1.0.0 (last 5 runs green, 2026-12-10/11) | — | C-010, C-011, C-014, C-016 | Single workflow "Build plugins"; depends on unpinned upstream `master` (KI-003) |
+| F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v1.0.0 (build only) | — | C-008, C-009 | Current plugin v1.2.1 (2.1.0: `defaultCover` removed); no automated test (P-009) |
+| F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v2.0.0 (run green 2026-12-13) | — | C-010, C-011, C-014, C-016 | Workflow "Build plugins"; since 2.1.0 upstream is pinned to `a01cc12…` and `docs/**` pushes are ignored (KI-003 fixed) |
 | F-011 | Manifest rewrite with icon cache-busting (`?v=<version>`) | Working | 2026-12-11 (`e19bba7`) | v1.0.0 | — | C-011 | Publishes only ids found in `plugins/english/*.ts` |
-| F-012 | Compiled-bundle smoke tests (Fenrir test removed in 2.0.0; Novelpia + books remain) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | `smoke-test-books.mjs` exists but is **not run by CI** (KI-001); toastytranslations and cmellesecondson have no test |
-| F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v1.0.0 | — | C-015 | Created in this session |
+| F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | Only toastytranslations has no test (P-009). Local run 2026-12-13: all pass |
+| F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
+| F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Partial | v2.1.0 (2026-12-13) | — (first run pending) | — | C-018 | Runs after each successful build or manually; skips if the tag exists |
+| F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Partial | v2.1.0 (2026-12-13) | — (first run pending) | — | C-017 | Results to be recorded in this registry (KI-009) |
 
 ## 4. Changelog
+
+### v2.1.0 — 2026-12-13
+- **Added:** `.github/workflows/live-check.yml` (manual live check), `.github/workflows/release.yml` (auto release by project version); `smoke-test-books.mjs` step in `build.yml`.
+- **Changed:** `build.yml` — upstream checkout pinned to `a01cc1294cd51377d105aa1ec859a481ed392e2b`, `paths-ignore` extended with `docs/**` and `whole structure and format/**`. Plugins: cmellesecondson 1.2.2 → 1.2.3, novelpiaglobal 1.7.0 → 2.2.1, toastytranslations 1.2.0 → 1.2.1 (all: `@libs/defaultCover` removed, `cover` omitted when the site has none; novelpia version deliberately above the old 2.x line). `scripts/smoke-test.mjs`: dropped `defaultCover` stubs.
+- **Fixed:** KI-001, KI-002, KI-003, KI-004, KI-005, KI-006, KI-007 (see §6).
+- **Removed:** 7 whitespace-only placeholder files; stale branch `dvhgg05-del-patch-1` (R-005, R-006).
 
 ### v2.0.0 — 2026-12-13
 - **Added:** nothing.
@@ -103,6 +112,8 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | ID | What | Removed in | Why | Last working version / how to restore |
 |---|---|---|---|---|
 | R-001 | `README.md` (Novelpia-only install instructions, 44 lines) | 2026-10-03 (`bf4cfb8`) | Deleted during upload churn; outdated once repo became multi-plugin | `git show bf4cfb8^:README.md` |
+| R-005 | 7 whitespace-only placeholder files: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, toastytranslations/f.txt}` | 2.1.0 (2026-12-13) | Web-upload leftovers (one newline byte each) | Nothing to restore (no content); `git show c0fb196:<path>` if ever needed |
+| R-006 | Branch `dvhgg05-del-patch-1` (1 commit `a243b92`: added a Novelpia icon under `.dist`) | 2.1.0 (2026-12-13) | Obsolete; `.dist` is regenerated by CI | Tip was `a243b920a1e44fde2730c1b54d599504ce511784`; GitHub may still serve it by SHA for a while |
 | R-003 | Plugin `fenrealmblabla` (Fenrir Realm, F-002/F-003) incl. Fenrir smoke test + CI step | 2.0.0 (2026-12-13) | Removed at owner's request | Last working: plugin 1.1.3 @ commit `c0fb196`. Restore: `git checkout c0fb196 -- plugins/english/fenrealmblabla.ts public/static/src/en/fenrealmblabla scripts/smoke-test-fenrealmblabla.mjs`, then re-add the "Smoke-test the fenrealmblabla bundle" step to `build.yml` (`BASE_DIR: ${{ github.workspace }}/base`, `run: node scripts/smoke-test-fenrealmblabla.mjs`) |
 | R-004 | Plugin `ranobeapp` (Ranobe, F-007) | 2.0.0 (2026-12-13) | Removed at owner's request | Last working: plugin 1.2.0 @ commit `c0fb196`. Restore: `git checkout c0fb196 -- plugins/english/ranobeapp.ts public/static/src/en/ranobeapp` |
 | R-002 | Novelpia Global 2.0.0–2.2.0 line (superseded, not deleted as a feature) | 2026-10-03 (`b83d3a3` re-uploaded 1.4.0, then 1.6.0/1.7.0) | Reason not recorded in commits | Source: `git show 5da0fbd:plugins/english/novelpiaglobal.ts` (2.0.0), `226fa85` (2.2.0). Current line is 1.7.0 |
@@ -111,13 +122,13 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 
 | ID | Issue | Impact | Notes / evidence |
 |---|---|---|---|
-| KI-001 | `scripts/smoke-test-books.mjs` is not called by `build.yml` (only `smoke-test.mjs` [Novelpia] and `smoke-test-fenrealmblabla.mjs` run) | Gutenberg / OpenChapter / Standard Ebooks regressions are not caught in CI | Fix: add a step (P-001) |
-| KI-002 | Three plugins import `@libs/defaultCover` (cmellesecondson, novelpiaglobal, toastytranslations; fenrealmblabla and ranobeapp also did before removal in 2.0.0) | Upstream **removed** this helper; docs say old app builds still accept it but new/updated plugins must not use it. Future app versions may fail to load these plugins | Compile passes because `tsconfig.production.json` uses `noResolve`. Fix: leave `cover` unset (P-002) |
-| KI-003 | CI builds against upstream `LNReader/lnreader-plugins@master` (unpinned); workflow also runs on docs-only pushes | Upstream changes can break the build without any change here; wasted runs on doc commits | Use `[skip ci]` in docs commits or add `paths-ignore` (P-004) |
-| KI-004 | Novelpia version regression: 2.0.0–2.2.0 were published (e.g. `7ac8422` "build: Novelpia Global 2.0.0"), then the line returned to 1.4.0 → 1.7.0 | Anyone who installed 2.x may not be offered the lower-numbered 1.7.0 as an update | Possible only; not confirmed in app. Fix idea: next Novelpia release uses a version > 2.2.0 (P-006) |
-| KI-005 | No tags or GitHub Releases exist; no release workflow | Project rule "release each major version via GitHub Action" cannot be followed yet | P-003 |
-| KI-006 | Empty placeholder files from web uploads: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, toastytranslations/f.txt}` (`ranobeapp/G.txt` deleted in 2.0.0 with the plugin) | Cosmetic only (CI copies only `*.ts` and `icon.png` into the published set) | P-005 (needs owner OK) |
-| KI-007 | Stale unmerged branch `dvhgg05-del-patch-1` (1 commit adding a `.dist` Novelpia icon, 2026-10-03) | None | P-007 |
+| KI-001 | ✅ **Fixed in 2.1.0** — `scripts/smoke-test-books.mjs` was not called by `build.yml` (only `smoke-test.mjs` [Novelpia] and `smoke-test-fenrealmblabla.mjs` run) | Gutenberg / OpenChapter / Standard Ebooks regressions are not caught in CI | Fixed: step added (P-001) |
+| KI-002 | ✅ **Fixed in 2.1.0** — three plugins imported `@libs/defaultCover` (cmellesecondson, novelpiaglobal, toastytranslations; fenrealmblabla and ranobeapp also did before removal in 2.0.0) | Upstream **removed** this helper; docs say old app builds still accept it but new/updated plugins must not use it. Future app versions may fail to load these plugins | Compile passes because `tsconfig.production.json` uses `noResolve`. Fixed: cover left unset (P-002); verified by compile + smoke tests |
+| KI-003 | ✅ **Fixed in 2.1.0** — CI built against upstream `master` (unpinned) and ran on docs-only pushes | Upstream changes can break the build without any change here; wasted runs on doc commits | Fixed: pinned SHA + `paths-ignore` (P-004). To update upstream, change the SHA in `build.yml` and `live-check.yml` |
+| KI-004 | ✅ **Mitigated in 2.1.0** — Novelpia version regression: 2.0.0–2.2.0 were published (e.g. `7ac8422` "build: Novelpia Global 2.0.0"), then the line returned to 1.4.0 → 1.7.0 | Anyone who installed 2.x may not be offered the lower-numbered 1.7.0 as an update | Possible only; not confirmed in app. Novelpia is now 2.2.1, above every version ever published (P-006) |
+| KI-005 | ✅ **Fixed in 2.1.0 (first run pending)** — no tags or GitHub Releases existed; no release workflow | Project rule "release each major version via GitHub Action" could not be followed | P-003 |
+| KI-006 | ✅ **Fixed in 2.1.0** — empty placeholder files from web uploads: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, toastytranslations/f.txt}` (`ranobeapp/G.txt` deleted in 2.0.0 with the plugin) | Cosmetic only (CI copies only `*.ts` and `icon.png` into the published set) | P-005 (needs owner OK) |
+| KI-007 | ✅ **Fixed in 2.1.0** — stale unmerged branch `dvhgg05-del-patch-1` (1 commit adding a `.dist` Novelpia icon, 2026-10-03) | None | P-007 |
 | KI-008 | ~~`fenrealmblabla.ts` header comment said "v1.1.0" while `PLUGIN_VERSION` was `1.1.3`~~ | Obsolete — plugin removed in 2.0.0 | — |
 | KI-009 | Live-site behaviour of all 6 remaining plugins not verified at baseline (no live check in CI; sandbox network limited to GitHub) | Sites may have changed since last upload | P-008 |
 
@@ -125,15 +136,15 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 
 | ID | Task | Priority | Related |
 |---|---|---|---|
-| P-001 | Add `node scripts/smoke-test-books.mjs` step to `build.yml` | High | KI-001, F-012 |
-| P-002 | Remove `@libs/defaultCover` from 3 plugins (cmellesecondson, novelpiaglobal, toastytranslations; omit `cover` when missing); bump each plugin's patch version | Medium | KI-002 |
-| P-003 | Add a release workflow (GitHub Action) that tags/releases the project version after major changes | Medium | KI-005 |
-| P-004 | Decide: `paths-ignore` for `docs/**` and `whole structure and format/**`, and/or pin upstream ref | Low | KI-003 |
-| P-005 | Delete empty placeholder `.txt` files (ask owner first) | Low | KI-006 |
-| P-006 | Next Novelpia change: pick version > 2.2.0 if 2.x installs are a concern | Low | KI-004 |
-| P-007 | Delete or merge branch `dvhgg05-del-patch-1` (ask owner first) | Low | KI-007 |
-| P-008 | Run upstream `check:plugin` (live check) for each plugin, e.g. in a manual workflow, and record results in §3 "Last verified in" | Medium | KI-009 |
-| P-009 | Add smoke tests for toastytranslations, cmellesecondson | Low | F-012 |
+| P-001 | ✅ Done 2.1.0 — add `node scripts/smoke-test-books.mjs` step to `build.yml` | High | KI-001, F-012 |
+| P-002 | ✅ Done 2.1.0 — remove `@libs/defaultCover` from 3 plugins (cmellesecondson, novelpiaglobal, toastytranslations; omit `cover` when missing); bump each plugin's patch version | Medium | KI-002 |
+| P-003 | ✅ Done 2.1.0 — add a release workflow (GitHub Action) that tags/releases the project version after major changes | Medium | KI-005 |
+| P-004 | ✅ Done 2.1.0 — `paths-ignore` for `docs/**` and `whole structure and format/**`, and/or pin upstream ref | Low | KI-003 |
+| P-005 | ✅ Done 2.1.0 — delete empty placeholder `.txt` files | Low | KI-006 |
+| P-006 | ✅ Done 2.1.0 — Novelpia version > 2.2.0 | Low | KI-004 |
+| P-007 | ✅ Done 2.1.0 — delete branch `dvhgg05-del-patch-1` | Low | KI-007 |
+| P-008 | Run `live-check.yml` (added 2.1.0) for each plugin and record results in §3 "Last verified in" | Medium | KI-009, F-015 |
+| P-009 | Add a smoke test for toastytranslations (needs a saved real page; sandbox cannot fetch sites) | Low | F-012 |
 
 ## 8. Modules
 
@@ -148,7 +159,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | standardebooks | `plugins/english/standardebooks.ts` (518) | Standard Ebooks catalogue and online reader |
 | toastytranslations | `plugins/english/toastytranslations.ts` (582) | Toasty Translations WordPress.com source |
 | Icons | `public/static/src/en/<id>/icon.png` | One 96x96 PNG per plugin |
-| CI workflow | `.github/workflows/build.yml` | Build, publish, smoke-test, bot-commit `.dist` |
+| CI workflows | `.github/workflows/build.yml`, `live-check.yml`, `release.yml` | Build/publish/smoke-test/bot-commit `.dist`; manual live-site check; auto release by project version |
 | Manifest rewriter | `scripts/rewrite-manifest.mjs` | Builds this repo's own `plugins.json` / `plugins.min.json` |
 | Smoke tests | `scripts/smoke-test.mjs`, `smoke-test-books.mjs`, `scripts/fixtures/` (`smoke-test-fenrealmblabla.mjs` removed in 2.0.0) | Compiled-bundle tests with stubbed network / saved pages |
 | Published output | `.dist/` | Generated artifacts the LNReader app downloads |

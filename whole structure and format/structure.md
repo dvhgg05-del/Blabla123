@@ -1,6 +1,6 @@
 # LNReader Plugin Structure & Format (reference)
 
-**Version:** 1.0.1
+**Version:** 1.0.2
 **Last updated:** 2026-12-13
 **Source of truth:** https://github.com/lnreader/lnreader-plugins (branch `master`) — `docs/docs.md`, `docs/quickstart.md`, `docs/testing.md`, `docs/plugin-template.ts`, `CODING_STANDARDS.md`, `AGENTS.md`, `src/types/plugin.ts`, `package.json`, `tsconfig.production.json`
 **Applies to:** this repo (`dvhgg05-del/Blabla123`), which borrows the upstream build environment in CI (see §2).
@@ -44,6 +44,8 @@ Consequences:
 - A plugin file name **must equal its `id`** (`rewrite-manifest.mjs` derives ids from file names).
 - Every plugin needs `public/static/src/en/<id>/icon.png` (the rewrite script copies it).
 - Only `plugins/english/*.ts` is published; other languages would need script changes.
+- The upstream checkout is **pinned to a commit SHA** in `build.yml` and `live-check.yml` (currently `a01cc1294cd51377d105aa1ec859a481ed392e2b`); update both together and re-run.
+- `release.yml` tags/releases the project version in `docs/projectfullreport.md` after a successful build.
 
 ## 3. Plugin file anatomy
 
@@ -223,6 +225,8 @@ This repo: `rewrite-manifest.mjs` re-emits only our ids with `url = https://raw.
 | `npm run build:compile` | tsc production compile |
 | `npm run check:plugin -- plugins/<lang>/<id>.ts` | Live site check: `popularNovels`, `searchNovels`, `parseNovel`, `parseChapter` → PASS / FAIL / INCONCLUSIVE (INCONCLUSIVE = site down/blocked, not a plugin bug) |
 | `npm run dev:start` | Playground at `http://localhost:3000` |
+
+`live-check.yml` (manual, Actions tab → "Plugin live check") runs the same upstream live check for this repo's plugins on a GitHub runner (the local sandbox cannot reach third-party sites).
 
 This repo adds **compiled-bundle smoke tests** (`scripts/smoke-test*.mjs`) that run against `.dist/*.js` with stubbed `fetch` / saved HTML fixtures.
 

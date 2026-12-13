@@ -25,7 +25,6 @@ for (let i = 1; i <= 120; i++) rankingHtml += card(i, `Title ${i}`, i, i % 2 ? '
 
 const stubs = {
   cheerio,
-  '@libs/defaultCover': { defaultCover: 'DEFAULT_COVER' },
   '@libs/novelStatus': { NovelStatus: { Ongoing: 'Ongoing', Completed: 'Completed' } },
   '@libs/filterInputs': { FilterTypes: { Picker: 'Picker', ExcludableCheckboxGroup: 'XCheckbox' } },
   '@libs/storage': { storage: { get: () => undefined } },
@@ -92,7 +91,6 @@ new Function('require', 'module', 'exports', fs.readFileSync(cmellePath, 'utf8')
   id => {
     const table = {
       cheerio,
-      '@libs/defaultCover': { defaultCover: 'DEFAULT_COVER' },
       '@libs/novelStatus': { NovelStatus: { Unknown: 'Unknown' } },
       '@libs/fetch': { fetchApi: async () => ({ ok: true, status: 200, text: async () => cmelleHtml }) },
     };

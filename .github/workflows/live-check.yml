@@ -1,0 +1,74 @@
+name: Plugin live check
+
+# Manual only. Runs the upstream LNReader live check (popularNovels, search,
+# parseNovel, parseChapter) against the real sites for this repo's plugins.
+# Result is shown in the run summary: PASS / FAIL / INCONCLUSIVE (site down or
+# blocking the runner, not necessarily a plugin bug).
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugins:
+        description: 'Plugin ids, space-separated (empty = every plugin in plugins/english)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout custom repository
+        uses: actions/checkout@v4
+
+      - name: Checkout LNReader plugin build environment
+        uses: actions/checkout@v4
+        with:
+          repository: LNReader/lnreader-plugins
+          ref: a01cc1294cd51377d105aa1ec859a481ed392e2b
+          path: base
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: base/package-lock.json
+
+      - name: Install LNReader plugin dependencies
+        run: npm ci
+        working-directory: base
+
+      - name: Inject plugin sources
+        run: |
+          mkdir -p base/plugins/english base/public/static/src/en
+          cp plugins/english/*.ts base/plugins/english/
+          cp -r public/static/src/en/. base/public/static/src/en/
+
+      - name: Run live check
+        working-directory: base
+        env:
+          PLUGINS: ${{ inputs.plugins }}
+        run: |
+          set +e
+          files=""
+          if [ -z "$PLUGINS" ]; then
+            for f in ../plugins/english/*.ts; do files="$files plugins/english/$(basename "$f")"; done
+          else
+            for id in $PLUGINS; do
+              if ! echo "$id" | grep -Eq '^[A-Za-z0-9]+$'; then echo "Invalid plugin id: $id"; exit 2; fi
+              files="$files plugins/english/$id.ts"
+            done
+          fi
+          node scripts/live-check-plugin.js $files > live-check-output.txt 2>&1
+          code=$?
+          cat live-check-output.txt
+          if grep -q '^## Plugin Live Check$' live-check-output.txt; then
+            sed -n '/^## Plugin Live Check$/,$p' live-check-output.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'The live check did not produce a report. See the step log.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code

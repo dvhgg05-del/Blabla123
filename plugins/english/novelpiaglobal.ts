@@ -2,7 +2,6 @@ import { fetchApi } from '@libs/fetch';
 import { Plugin } from '@/types/plugin';
 import { Filters, FilterTypes } from '@libs/filterInputs';
 import { load as parseHTML } from 'cheerio';
-import { defaultCover } from '@libs/defaultCover';
 import { NovelStatus } from '@libs/novelStatus';
 import { storage } from '@libs/storage';
 
@@ -373,7 +372,7 @@ const NON_COVER = /\/(?:common|banner|img\/layout|img\/banner)\/|icon_/i;
 
 // Covers live at gn.novelpia.com/upload/novel/<novelId>/...  Use that to pick
 // the card's OWN cover and never borrow a neighbouring card's image.
-function pickCover(group: ListingGroup): string {
+function pickCover(group: ListingGroup): string | undefined {
   const own = `/upload/novel/${group.id}/`;
   const exact = group.covers.filter(url => url.indexOf(own) !== -1)[0];
   if (exact) return exact;
@@ -384,7 +383,7 @@ function pickCover(group: ListingGroup): string {
     if (owner && owner !== group.id) continue;
     return url;
   }
-  return defaultCover;
+  return undefined;
 }
 
 type ParsedListing = {
@@ -824,7 +823,7 @@ class NovelpiaGlobal implements Plugin.PluginBase {
   name = 'Novelpia Global';
   icon = 'src/en/novelpiaglobal/icon.png';
   site = SITE;
-  version = '1.7.0';
+  version = '2.2.1';
   // Novelpia's /novels page has no sort control. These are the listing
   // links the site itself uses (tab=1, tab=3, flag_complete=1).
   filters = {
@@ -982,7 +981,7 @@ class NovelpiaGlobal implements Plugin.PluginBase {
           novel?.cover,
           novel?.image,
         ),
-      ) ?? defaultCover;
+      );
     const complete = String(novel?.flag_complete ?? '0') === '1';
 
     return {

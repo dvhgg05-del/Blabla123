@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths-ignore:
       - '.dist/**'
+      - 'docs/**'
+      - 'whole structure and format/**'
 
 permissions:
   contents: write
@@ -22,7 +24,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: LNReader/lnreader-plugins
-          ref: master
+          # Pinned (upstream master of 2026-12-10) so upstream changes cannot break
+          # the build unannounced. To update: change this SHA, then re-run.
+          ref: a01cc1294cd51377d105aa1ec859a481ed392e2b
           path: base
 
       - name: Set up Node.js
@@ -60,6 +64,11 @@ jobs:
         env:
           BASE_DIR: ${{ github.workspace }}/base
         run: node scripts/smoke-test.mjs
+
+      - name: Smoke-test the ebook bundles (gutenberg, openchapter, standardebooks)
+        env:
+          BASE_DIR: ${{ github.workspace }}/base
+        run: node scripts/smoke-test-books.mjs
 
       - name: Commit generated .dist files
         run: |

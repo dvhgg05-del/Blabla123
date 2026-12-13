@@ -1,9 +1,9 @@
 # Project System Description — Blabla123
 
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Last updated:** 2026-12-13
-**Reflects repo state:** `main` after the v2.0.0 removal commit (v1.0.0 baseline was `main` @ `c0fb196`)
-**Companion file:** `docs/projectfullreport.md` (v2.0.0)
+**Reflects repo state:** `main` after the v2.1.0 fix batch (v2.0.0 = `ef06ff6`, v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectfullreport.md` (v2.1.0)
 **Repo:** https://github.com/dvhgg05-del/Blabla123
 
 ---
@@ -29,9 +29,9 @@ Manifest URL to add in the app: `https://raw.githubusercontent.com/dvhgg05-del/B
 | Layer | Technology |
 |---|---|
 | Plugin language | TypeScript, compiled to **ES5 / CommonJS** (Hermes / React Native host) |
-| Plugin API | `Plugin.PluginBase` from upstream `@/types/plugin`; helpers `@libs/fetch`, `@libs/filterInputs`, `@libs/novelStatus`, `@libs/storage`, `@libs/pluginError`, `@libs/defaultCover` (deprecated, see report KI-002) |
+| Plugin API | `Plugin.PluginBase` from upstream `@/types/plugin`; helpers `@libs/fetch`, `@libs/filterInputs`, `@libs/novelStatus`, `@libs/storage`, `@libs/pluginError`, (`@libs/defaultCover` no longer used since 2.1.0) |
 | HTML parsing | `cheerio` (`load`) |
-| Build env (external) | `LNReader/lnreader-plugins@master`, Node 22, `npm ci`, `tsc` (`tsconfig.production.json`) |
+| Build env (external) | `LNReader/lnreader-plugins` **pinned** to `a01cc12…` (upstream master of 2026-12-10), Node 22, `npm ci`, `tsc` (`tsconfig.production.json`) |
 | Repo scripts | Node ESM `.mjs` (`rewrite-manifest.mjs`, `smoke-test*.mjs`) |
 | CI | GitHub Actions, `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-node@v4` |
 | Hosting | GitHub raw content (`.dist/` committed on `main`) |
@@ -42,17 +42,19 @@ Manifest URL to add in the app: `https://raw.githubusercontent.com/dvhgg05-del/B
 | Path | Purpose |
 |---|---|
 | `plugins/english/*.ts` | The 6 plugin sources (file name = plugin id). `fenrealmblabla.ts` and `ranobeapp.ts` were removed in 2.0.0 |
-| `plugins/english/no.txt` | Empty placeholder (upload artifact) |
+| ~~`plugins/english/no.txt`~~ | Removed in 2.1.0 (empty placeholder) |
 | `public/static/src/en/<id>/icon.png` | Plugin icon sources (96x96); copied into `.dist` by CI |
-| `public/static/src/en/*/{j,icn,f}.txt` | Empty placeholders (upload artifacts); `ranobeapp/G.txt` removed in 2.0.0 |
+| ~~`public/static/src/en/*/{j,icn,f,G}.txt`~~ | Removed in 2.0.0 / 2.1.0 (empty placeholders) |
 | `scripts/rewrite-manifest.mjs` | Publishes only this repo's plugins into `.dist/` and writes `plugins.json` / `plugins.min.json` |
-| `scripts/smoke-test.mjs` | Stub-fetch test of compiled `novelpiaglobal.js` |
+| `scripts/smoke-test.mjs` | Stub-fetch test of compiled `novelpiaglobal.js` and `cmellesecondson.js` |
 | ~~`scripts/smoke-test-fenrealmblabla.mjs`~~ | **Removed in 2.0.0** with the Fenrir plugin |
-| `scripts/smoke-test-books.mjs` | Real-page fixture test of gutenberg / openchapter / standardebooks bundles (**not run by CI**) |
+| `scripts/smoke-test-books.mjs` | Real-page fixture test of gutenberg / openchapter / standardebooks bundles (run by CI since 2.1.0) |
 | `scripts/fixtures/*.html` | Saved real pages used by the books smoke test |
-| `scripts/G.txt` | Empty placeholder |
-| `.github/workflows/build.yml` | The single CI workflow ("Build plugins") |
-| `.github/f.txt`, `.github/workflows/Gggfbuild.txt` | Empty placeholders |
+| ~~`scripts/G.txt`~~ | Removed in 2.1.0 |
+| `.github/workflows/build.yml` | "Build plugins": build, publish, smoke tests, bot commit of `.dist` |
+| `.github/workflows/live-check.yml` | Manual: upstream live-site check of this repo's plugins (added 2.1.0) |
+| `.github/workflows/release.yml` | Tags + GitHub Release for the project version in `docs/projectfullreport.md` (added 2.1.0) |
+| ~~`.github/f.txt`, `.github/workflows/Gggfbuild.txt`~~ | Removed in 2.1.0 |
 | `.dist/plugins.json`, `.dist/plugins.min.json` | **Generated** manifest (committed by bot) |
 | `.dist/plugins/english/*.js` | **Generated** compiled plugins |
 | `.dist/static/src/en/<id>/icon.png` | **Generated** icon copies |
@@ -66,33 +68,39 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 
 | ID | Component | Responsibility | Inputs → Outputs | Depends on | Features |
 |---|---|---|---|---|---|
-| C-001 | `cmellesecondson.ts` | Single-novel WordPress blog source ("How to Survive as the Second Son of a Mage Family") | blog HTML → NovelItem / SourceNovel / chapter HTML | C-009, `cheerio`, `@libs/defaultCover` | F-001 |
+| C-001 | `cmellesecondson.ts` | Single-novel WordPress blog source ("How to Survive as the Second Son of a Mage Family") | blog HTML → NovelItem / SourceNovel / chapter HTML | C-009, `cheerio` | F-001 |
 | C-002 | ~~`fenrealmblabla.ts`~~ **(REMOVED in 2.0.0)** | Fenrir Realm JSON-API source incl. read-token + AES-GCM chapter decryption, decoy/honeypot cleaning, TipTap → HTML | `fenrirealm.com/api/new/v2/*` JSON → novels/chapters/HTML | C-009, `@libs/storage`, `@libs/defaultCover` | F-002, F-003 (removed) |
 | C-003 | `gutenberg.ts` | Project Gutenberg catalogue + book metadata; splits the single HTML edition into chapters at `<h2>`/`<h3>` (and `div.chapter`/`h5` layouts) | gutenberg.org HTML/RDF → novels, chapters | C-009, `@libs/pluginError` | F-004 |
-| C-004 | `novelpiaglobal.ts` | Novelpia Global listings (ranking, all, originals, edited, completed), tag include/exclude, episodes + viewer tickets, optional login cookies | site HTML + `api-global.novelpia.com` JSON → novels/chapters | C-009, `@libs/storage`, `@libs/defaultCover` | F-005 |
+| C-004 | `novelpiaglobal.ts` | Novelpia Global listings (ranking, all, originals, edited, completed), tag include/exclude, episodes + viewer tickets, optional login cookies | site HTML + `api-global.novelpia.com` JSON → novels/chapters | C-009, `@libs/storage` | F-005 |
 | C-005 | `openchapter.ts` | OpenChapter lists/categories; chapters built from the matching Project Gutenberg HTML edition (fallback: reader page) | openchapter.io HTML + gutenberg.org HTML → novels/chapters | C-009, `@libs/pluginError` (shares the Gutenberg-edition parsing approach with C-003; no code import) | F-006 |
 | C-006 | ~~`ranobeapp.ts`~~ **(REMOVED in 2.0.0)** | Ranobe (staging) library; needs user Cookie; reads a volume by downloading its EPUB and extracting text (optional illustrations) | site HTML + EPUB → novels/volume-chapters | C-009, `@libs/storage`, `@libs/defaultCover` | F-007 (removed) |
 | C-007 | `standardebooks.ts` | Standard Ebooks catalogue (sort + subject filters); chapters from text TOC or single-page edition; endnote tidy | standardebooks.org HTML → novels/chapters | C-009, `@libs/pluginError` | F-008 |
-| C-008 | `toastytranslations.ts` | Toasty Translations (WordPress.com): catalogue parse, per-novel TOC, optional unlinked-post feed | site HTML → novels/chapters | C-009, `@libs/storage`, `@libs/defaultCover` | F-009 |
+| C-008 | `toastytranslations.ts` | Toasty Translations (WordPress.com): catalogue parse, per-novel TOC, optional unlinked-post feed | site HTML → novels/chapters | C-009, `@libs/storage` | F-009 |
 | C-009 | Icons (`public/static/src/en/*`) | Plugin artwork | PNG → `.dist/static/...` | C-011 | F-001…F-009 |
-| C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests, bot commit | push to `main` (ignores `.dist/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
+| C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests (Novelpia/CMelle + ebooks), bot commit | push to `main` (ignores `.dist/**`, `docs/**`, `whole structure and format/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
 | C-011 | `scripts/rewrite-manifest.mjs` | Filters upstream manifest to this repo's ids, copies built JS + icons, rewrites `url`/`iconUrl` (`?v=<version>`) | `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF` → `.dist/` | C-016 | F-010, F-011 |
-| C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia bundle with stubbed `fetch` to catch ES5-compile bugs | `.dist/plugins/english/novelpiaglobal.js` → pass/fail | C-004 | F-012 |
+| C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia and CMelle bundles with stubbed `fetch` to catch ES5-compile bugs | `.dist/plugins/english/{novelpiaglobal,cmellesecondson}.js` → pass/fail | C-004, C-001 | F-012 |
 | C-013 | `scripts/smoke-test-books.mjs` + `scripts/fixtures/` | Real-page tests for the three ebook plugins | fixtures + bundles → pass/fail | C-003, C-005, C-007 | F-012 |
 | C-014 | `.dist/` (generated) | Published artifact set consumed by the app | — | C-010 | F-010 |
 | C-015 | `docs/` + `whole structure and format/` | Project memory and upstream-format reference | — | — | F-013 |
 | C-016 | Upstream build env (external) | `npm ci`, `build:compile`, `build:manifest`, supplies `@libs/*` and `cheerio` | upstream `master` | GitHub | F-010 |
+| C-017 | `.github/workflows/live-check.yml` | Manual live-site check (upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
+| C-018 | `.github/workflows/release.yml` | Creates tag `vX.Y.Z` + GitHub Release (notes from report changelog, attaches `.dist/plugins*.json`) when the project version is new | `docs/projectfullreport.md` version → release | C-010, C-014 | F-014 |
 
 ## 5. Data flow — how the system works
 
 **Build/publish (on push to `main` unless only `.dist/**` changed; skipped for `github-actions[bot]` actor):**
 
-1. Checkout this repo; checkout `LNReader/lnreader-plugins@master` into `base/`; Node 22; `npm ci` in `base/`.
+1. Checkout this repo; checkout `LNReader/lnreader-plugins` at the pinned SHA into `base/`; Node 22; `npm ci` in `base/`.
 2. Inject: copy `plugins/english/*.ts` → `base/plugins/english/`, `public/static/src/en/.` → `base/public/static/src/en/`.
 3. `npm run build:compile` (→ `base/.js/plugins/english/*.js`) and `npm run build:manifest` (→ `base/.dist/plugins.json`, includes all upstream plugins).
 4. `node scripts/rewrite-manifest.mjs`: delete `./.dist`; for each `plugins/english/<id>.ts` copy built `<id>.js` and `icon.png`; emit `plugins.json` + `plugins.min.json` with raw.githubusercontent URLs.
-5. `node scripts/smoke-test.mjs` (Novelpia; cheerio taken from `BASE_DIR`). The Fenrir smoke-test step was removed in 2.0.0.
+5. `node scripts/smoke-test.mjs` (Novelpia + CMelle) and `node scripts/smoke-test-books.mjs` (Gutenberg, OpenChapter, Standard Ebooks); cheerio taken from `BASE_DIR`. (The Fenrir step was removed in 2.0.0.)
 6. Bot commits `.dist` as `build: plugins` and pushes to `main`.
+
+**Release (after a successful "Build plugins" run, or manually):** `release.yml` reads `**Version:**` from `docs/projectfullreport.md`; if tag `v<version>` does not exist it creates the release at current `main` (so it includes the bot's `.dist` commit) with the matching changelog section as notes. Docs-only version bumps do not trigger a build, so start `release.yml` manually in that case.
+
+**Live check (manual):** `live-check.yml` repeats the inject step and runs upstream `scripts/live-check-plugin.js` on the chosen plugins against the real sites; INCONCLUSIVE means blocked/unreachable, not a plugin bug.
 
 **Runtime (in the LNReader app):** manifest → user installs plugin → app downloads `url` JS, evaluates it, shows `iconUrl`. Calls per screen: `popularNovels` (browse/filters) → `parseNovel` (details + chapter list) → `parseChapter` (HTML to render); `searchNovels` for search. Plugin settings live in the app's per-plugin `storage`.
 
@@ -134,13 +142,13 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | toastytranslations | `includeUnlinked` (Switch) | — |
 | cmellesecondson | — | — |
 
-**CI configuration:** workflow env `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF=main`, `BASE_DIR`; permissions `contents: write`; triggers `workflow_dispatch` and `push` to `main` (paths-ignore `.dist/**`); job guard `github.actor != 'github-actions[bot]'`.
+**CI configuration:** workflow env `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF=main`, `BASE_DIR`; permissions `contents: write`; triggers `workflow_dispatch` and `push` to `main` (paths-ignore `.dist/**`, `docs/**`, `whole structure and format/**`); job guard `github.actor != 'github-actions[bot]'`.
 
 ## 7. Design decisions and reasoning
 
 | # | Decision | Reason |
 |---|---|---|
-| D-1 | Borrow upstream build env in CI instead of vendoring it | Repo stays tiny; always compiles against current `@libs/*` API |
+| D-1 | Borrow upstream build env in CI instead of vendoring it | Repo stays tiny; compiles against a pinned upstream snapshot (see D-11) |
 | D-2 | Publish only ids found in `plugins/english/*.ts` | Upstream manifest contains hundreds of plugins; this repo must expose only its own |
 | D-3 | File name = plugin id | `rewrite-manifest.mjs` derives ids from file names |
 | D-4 | Commit generated `.dist/` to `main` | App reads straight from raw.githubusercontent.com; no Pages/Releases needed |
@@ -150,7 +158,11 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | D-8 | `?v=<version>` on `iconUrl` | Forces the app to refetch icons when a plugin version changes (added 2026-12-11) |
 | D-9 | Ebook plugins read online HTML, not EPUB (commit `49e2fb1`, 2026-12-09: openchapter 2.0.0, standardebooks 2.0.0, gutenberg fix) | Simpler, faster, no EPUB unzip on device. (Ranobe is the exception: its text is only in an EPUB) |
 | D-10 | Docs in `/docs` as two linked Markdown files with F-/C- IDs | Memory across chat sessions; features ↔ components cross-reference |
+| D-11 | Pin the upstream checkout to a commit SHA (`a01cc12…`) in `build.yml` and `live-check.yml` | Reproducible builds; upstream changes cannot break CI unannounced. Update the SHA deliberately and re-run |
+| D-12 | Release is driven by the version in the docs, idempotent by tag | One source of truth for the version; every successful build is a safe no-op unless the version is new |
+| D-13 | Live check is manual, not part of the build | Third-party sites fail or block runners at random; INCONCLUSIVE results must not block publishing |
+| D-14 | Omit `cover` when a site has none (no `defaultCover`) | Upstream removed the helper; the app shows its own placeholder |
 
 ## 8. Version this file reflects
 
-System description **v2.0.0** — plugin set: cmellesecondson 1.2.2, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.0. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
+System description **v2.1.0** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)

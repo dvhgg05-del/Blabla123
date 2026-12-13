@@ -1,7 +1,6 @@
 import { fetchApi } from '@libs/fetch';
 import { Plugin } from '@/types/plugin';
 import { load as parseHTML } from 'cheerio';
-import { defaultCover } from '@libs/defaultCover';
 import { NovelStatus } from '@libs/novelStatus';
 
 // Single-novel source for CMelle's translation of
@@ -285,7 +284,8 @@ const confirmedCovers: Record<string, string> = {};
 // Picks the first cover address the app can really download. If none can be
 // confirmed, the CDN copy is returned: it does not depend on the blog's own
 // filtering, so it is the most likely to work.
-async function reachableCover(url: string): Promise<string> {
+async function reachableCover(url?: string): Promise<string | undefined> {
+  if (!url) return undefined;
   const candidates = coverCandidates(url);
   if (candidates.length < 2) return url;
   if (confirmedCovers[url]) return confirmedCovers[url];
@@ -311,7 +311,7 @@ async function reachableCover(url: string): Promise<string> {
   return candidates[1];
 }
 
-type NovelHeader = { name: string; cover: string; path: string };
+type NovelHeader = { name: string; cover?: string; path: string };
 
 // The cover is the page's social-preview image. When the page has none (and
 // the API route never has the <meta> tag), WordPress itself would have used
@@ -327,7 +327,7 @@ function readCover($: ReturnType<typeof parseHTML>): string | undefined {
 
 function readHeader($: ReturnType<typeof parseHTML>): NovelHeader {
   const name = cleanText($(SELECTORS.title).first().text()) || FALLBACK_NAME;
-  const cover = readCover($) ?? defaultCover;
+  const cover = readCover($);
   const path =
     toPath($(SELECTORS.canonical).first().attr('href')) || NOVEL_PATH;
   return { name, cover, path };
@@ -447,7 +447,7 @@ class CMelleSecondSon implements Plugin.PluginBase {
   name = 'CMelle - Second Son of a Mage Family';
   icon = 'src/en/cmellesecondson/icon.png';
   site = SITE;
-  version = '1.2.2';
+  version = '1.2.3';
   imageRequestInit: Plugin.ImageRequestInit = { headers: IMAGE_HEADERS };
 
   async popularNovels(pageNo: number): Promise<Plugin.NovelItem[]> {

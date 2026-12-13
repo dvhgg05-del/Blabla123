@@ -1,7 +1,6 @@
 import { fetchApi } from '@libs/fetch';
 import { Plugin } from '@/types/plugin';
 import { load as parseHTML } from 'cheerio';
-import { defaultCover } from '@libs/defaultCover';
 import { NovelStatus } from '@libs/novelStatus';
 import { storage } from '@libs/storage';
 
@@ -110,9 +109,9 @@ async function getHtml(url: string): Promise<string> {
 }
 
 // Photon-style resize; the site's own images already use ?w=720.
-function coverUrl(url?: string): string {
+function coverUrl(url?: string): string | undefined {
   const normalized = normalizeUrl(url);
-  if (!normalized) return defaultCover;
+  if (!normalized) return undefined;
   const bare = normalized.replace(/\?.*$/, '');
   return /\/wp-content\/uploads\//.test(bare) ? `${bare}?w=400` : normalized;
 }
@@ -147,7 +146,7 @@ function paragraphLines($: Cheerio$, paragraph: any): string[] {
 /* Catalogue                                                            */
 /* ------------------------------------------------------------------ */
 
-type NovelPageInfo = { name: string; cover: string; summary: string };
+type NovelPageInfo = { name: string; cover?: string; summary: string };
 
 function readNovelPage($: Cheerio$): NovelPageInfo {
   const name = cleanText(
@@ -296,7 +295,7 @@ async function loadCatalogue(): Promise<Plugin.NovelItem[]> {
           cover: info.cover,
         };
       } catch (_error) {
-        return { name: entry.name, path: entry.path, cover: defaultCover };
+        return { name: entry.name, path: entry.path };
       }
     }),
   );
@@ -494,7 +493,7 @@ class ToastyTranslations implements Plugin.PluginBase {
   name = 'Toasty Translations';
   icon = 'src/en/toastytranslations/icon.png';
   site = SITE;
-  version = '1.2.0';
+  version = '1.2.1';
 
   pluginSettings = {
     includeUnlinked: {
