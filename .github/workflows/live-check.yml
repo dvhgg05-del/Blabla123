@@ -71,4 +71,10 @@ jobs:
           else
             echo 'The live check did not produce a report. See the step log.' >> "$GITHUB_STEP_SUMMARY"
           fi
+          # Also publish the report as annotations (readable through the API / PR-less UI).
+          enc() { sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g'; }
+          if grep -q '^## Plugin Live Check$' live-check-output.txt; then
+            echo "::notice title=Plugin live check report::$(sed -n '/^## Plugin Live Check$/,$p' live-check-output.txt | head -c 30000 | enc)"
+          fi
+          echo "::notice title=Plugin live check raw output (head)::$(head -c 30000 live-check-output.txt | enc)"
           exit $code
