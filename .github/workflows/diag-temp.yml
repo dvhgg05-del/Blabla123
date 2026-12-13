@@ -7,56 +7,58 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Mirror the Novelpia parseChapter flow
+      - name: Novelpia content variations
         shell: bash
         run: |
           cat > /tmp/probe.py <<'PY'
-          import re, json, urllib.request, urllib.error, sys, urllib.parse
+          import re, json, base64, urllib.request, urllib.error, urllib.parse, http.cookiejar
           SITE='https://global.novelpia.com'; API='https://api-global.novelpia.com'
-          H={'Accept':'application/json, text/plain, */*','Accept-Language':'en-US,en;q=0.9','Origin':SITE,'Referer':SITE+'/','X-Requested-With':'XMLHttpRequest','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'}
+          UA='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
+          BASE={'Accept':'application/json, text/plain, */*','Accept-Language':'en-US,en;q=0.9','Origin':SITE,'Referer':SITE+'/','X-Requested-With':'XMLHttpRequest'}
           out=[]
-          def get(url, accept=None):
-              h=dict(H)
-              if accept: h['Accept']=accept
+          def mk():
+              cj=http.cookiejar.CookieJar()
+              return cj, urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+          def get(op, url, headers):
               try:
-                  r=urllib.request.urlopen(urllib.request.Request(url,headers=h),timeout=25)
-                  return r.status, r.read().decode('utf-8','replace')
-              except urllib.error.HTTPError as e:
-                  return e.code, e.read().decode('utf-8','replace')
-              except Exception as e:
-                  return 0, repr(e)
-          def walk(o, found):
-              if isinstance(o, dict):
-                  for k,v in o.items():
-                      if k in ('_t','t','token') and isinstance(v,str): found.append((k,v))
-                      walk(v, found)
-              elif isinstance(o, list):
-                  for v in o: walk(v, found)
-          for ep in ('869660',):
-              out.append('== episode '+ep)
-              st, html = get(SITE+'/viewer/'+ep, 'text/html,application/xhtml+xml')
-              m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
-              nuxt = m.group(1) if m else ''
-              viewer = list(dict.fromkeys(re.findall(r'eyJhb[A-Za-z0-9_\-.]+', nuxt)))[:4]
-              out.append('viewer HTTP %s, bytes %d, NUXT script found: %s, eyJhb tickets: %d' % (st, len(html), bool(m), len(viewer)))
-              st, body = get(API+'/v1/novel/episode?episode_no='+ep)
-              out.append('mint HTTP %s' % st)
+                  r=op.open(urllib.request.Request(url,headers=headers),timeout=25); return r.status, r.read().decode('utf-8','replace')
+              except urllib.error.HTTPError as e: return e.code, e.read().decode('utf-8','replace')
+              except Exception as e: return 0, repr(e)
+          def body_info(st, body):
               try:
-                  j = json.loads(body)
-                  res = j.get('result', {})
-                  out.append('mint result keys: %s' % list(res.keys()))
-                  for k,v in res.items():
-                      if isinstance(v, dict): out.append('  result.%s keys: %s' % (k, list(v.keys())[:25]))
-                  found=[]; walk(j, found)
-                  out.append('mint candidates (key,len,prefix): %s' % [(k,len(v),v[:6]) for k,v in found])
-              except Exception as e:
-                  found=[]; out.append('mint body not JSON: %r %s' % (e, body[:200]))
-              for label, tok in [('viewer',t) for t in viewer] + [('mint:'+k,v) for k,v in found]:
-                  st, body = get(API+'/v1/novel/episode/content?_t='+urllib.parse.quote(tok, safe=''))
-                  try: j=json.loads(body); data=(j.get('result') or {}).get('data') or {}; info='data keys=%s' % [k for k in data.keys()][:12]
-                  except Exception: info=body[:150]
-                  out.append('content via %s ticket(len %d): HTTP %s %s' % (label, len(tok), st, info))
-          msg='\n'.join(out).replace('%','%25').replace('\r','%0D').replace('\n','%0A')
-          print('::notice title=Novelpia mirror diagnostics::'+msg)
+                  j=json.loads(body); res=j.get('result') or {}
+                  data=res.get('data') if isinstance(res,dict) else None
+                  return 'HTTP %s code=%s msg=%s data_keys=%s' % (st, j.get('code'), j.get('errmsg'), list(data.keys())[:8] if isinstance(data,dict) else None)
+              except Exception: return 'HTTP %s %s' % (st, body[:120])
+          ep='869660'
+          cj, op = mk()
+          st, html = get(op, SITE+'/viewer/'+ep, dict(BASE, Accept='text/html', **{'User-Agent':UA}))
+          nuxt=(re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', html, re.S) or [None,''])[1]
+          tok=(re.findall(r'eyJhb[A-Za-z0-9_\-.]+', nuxt) or [''])[0]
+          out.append('viewer HTTP %s; cookies set by viewer: %s' % (st, [c.name for c in cj]))
+          if tok:
+              parts=tok.split('.')
+              try:
+                  claims=json.loads(base64.urlsafe_b64decode(parts[1]+'='*(-len(parts[1])%4)))
+                  out.append('ticket claims (keys): %s ; exp/iat: %s/%s' % (list(claims.keys()), claims.get('exp'), claims.get('iat')))
+              except Exception as e: out.append('ticket decode failed %r' % e)
+          q=API+'/v1/novel/episode/content?_t='+urllib.parse.quote(tok, safe='')
+          out.append('A) plain headers (as plugin): '+body_info(*get(urllib.request.build_opener(), q, dict(BASE, **{'User-Agent':UA}))))
+          out.append('B) same cookie jar as viewer: '+body_info(*get(op, q, dict(BASE, **{'User-Agent':UA}))))
+          out.append('C) no X-Requested-With/Origin/Referer: '+body_info(*get(urllib.request.build_opener(), q, {'Accept':'*/*','User-Agent':UA})))
+          out.append('D) Origin+Referer only: '+body_info(*get(urllib.request.build_opener(), q, {'Accept':'application/json','Origin':SITE,'Referer':SITE+'/viewer/'+ep,'User-Agent':UA})))
+          out.append('E) login-at: anonymous placeholder: '+body_info(*get(urllib.request.build_opener(), q, dict(BASE, **{'User-Agent':UA,'login-at':'x'}))))
+          cj2, op2 = mk()
+          st, body = get(op2, API+'/v1/novel/episode?episode_no='+ep, dict(BASE, **{'User-Agent':UA}))
+          out.append('mint cookies set: %s' % [c.name for c in cj2])
+          try:
+              sk=json.loads(body)['result']['signed_key']
+              ck='; '.join('%s=%s' % (k,v) for k,v in sk.items())
+              out.append('F) content with signed_key cookies: '+body_info(*get(urllib.request.build_opener(), q, dict(BASE, **{'User-Agent':UA,'Cookie':ck}))))
+          except Exception as e: out.append('signed_key n/a %r' % e)
+          try:
+              r=json.loads(body)['result']; out.append('episode data: flag_free=%s flag_open=%s; novel flag_buy=%s flag_adult=%s' % (r['data'].get('flag_free'), r['data'].get('flag_open'), r['novel'].get('flag_buy'), r['novel'].get('flag_adult')))
+          except Exception: pass
+          print('::notice title=Novelpia variations::'+'\n'.join(out).replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
           PY
           python3 /tmp/probe.py
