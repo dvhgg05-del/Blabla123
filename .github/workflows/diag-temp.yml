@@ -1,0 +1,37 @@
+name: Diagnostics (temporary)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Novelpia and OpenChapter
+        run: |
+          set +e
+          enc() { sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g'; }
+          out=""
+          add() { out="$out$1"$'\n'; }
+          H=(-H 'Accept: application/json, text/plain, */*' -H 'Accept-Language: en-US,en;q=0.9' -H 'Origin: https://global.novelpia.com' -H 'Referer: https://global.novelpia.com/' -H 'X-Requested-With: XMLHttpRequest')
+          API=https://api-global.novelpia.com
+          for ep in 869660; do
+            add "== episode $ep: viewer page"
+            code=$(curl -s -m 25 -o /tmp/viewer.html -w '%{http_code}' -H 'Accept: text/html,application/xhtml+xml' "${H[@]}" "https://global.novelpia.com/viewer/$ep"); add "viewer HTTP $code, bytes $(wc -c < /tmp/viewer.html), jwt-like strings: $(grep -o 'eyJ[A-Za-z0-9._-]\{20,\}' /tmp/viewer.html | sort -u | wc -l)"
+            add "== mint ticket: GET /v1/novel/episode?episode_no=$ep"
+            code=$(curl -s -m 25 -o /tmp/t.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/episode?episode_no=$ep"); add "HTTP $code"; add "$(head -c 700 /tmp/t.json)"
+            for tok in $(cat /tmp/t.json /tmp/viewer.html | grep -o 'eyJ[A-Za-z0-9._-]\{20,\}' | sort -u | head -3); do
+              add "== content with ticket ${tok:0:12}..."
+              code=$(curl -s -m 25 -o /tmp/c.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/episode/content?_t=$tok"); add "HTTP $code"; add "$(head -c 500 /tmp/c.json)"
+            done
+          done
+          add "== ranking sample (is the API reachable at all?)"
+          code=$(curl -s -m 25 -o /tmp/r.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/list?rows=3&page=0&sort=DAILY" ); add "list HTTP $code: $(head -c 200 /tmp/r.json)"
+          echo "::notice title=Novelpia diagnostics::$(printf '%s' "$out" | enc)"
+          out=""
+          add "== openchapter.io"
+          add "DNS: $(getent hosts openchapter.io || echo 'no DNS answer')"
+          code=$(curl -sS -m 25 -o /tmp/o.html -w '%{http_code}' -I https://openchapter.io 2>/tmp/o.err); add "HEAD HTTP $code $(head -c 200 /tmp/o.err)"
+          code=$(curl -sS -m 25 -o /tmp/o.html -w '%{http_code}' -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' https://openchapter.io/ 2>/tmp/o.err); add "GET HTTP $code bytes $(wc -c < /tmp/o.html) $(head -c 200 /tmp/o.err)"
+          add "title: $(grep -o '<title>[^<]*' /tmp/o.html | head -1)"
+          echo "::notice title=OpenChapter diagnostics::$(printf '%s' "$out" | enc)"
