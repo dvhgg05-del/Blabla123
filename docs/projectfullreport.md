@@ -1,9 +1,9 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.1.0
+**Version:** 2.1.1
 **Last updated:** 2026-12-13
-**Reflects repo state:** `main` after the v2.1.0 fix batch (v2.0.0 = `ef06ff6`, v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectsystemdescription.md` (v2.1.0)
+**Reflects repo state:** `main` after v2.1.1 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectsystemdescription.md` (v2.1.1)
 
 ---
 
@@ -15,7 +15,7 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.1.0** |
+| Current project version | **2.1.1** |
 | Plugins published | 6 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
 | Last commit | 2026-12-11 |
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.1.1 | 2026-12-13 | Patch: first live-site check run; found and fixed Novelpia chapter reading (HTTP 400, missing anonymous `USERKEY` cookie) → novelpiaglobal 2.2.2 + regression test; live-check workflow now reports via annotations; temporary diagnostics workflow added and removed |
 | 2.1.0 | 2026-12-13 | Fix batch: known issues KI-001…KI-008 addressed. `defaultCover` removed from 3 plugins (cmellesecondson 1.2.3, novelpiaglobal 2.2.1, toastytranslations 1.2.1); CI pins upstream, ignores doc-only pushes, runs the ebook smoke test; new `live-check.yml` and `release.yml` workflows; placeholder files and stale branch deleted. Published set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1 |
 | 2.0.0 | 2026-12-13 | **Removed** `fenrealmblabla` and `ranobeapp` plugins (sources, icons, Fenrir smoke test, CI step). Published set: cmellesecondson 1.2.2, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.0 |
 | 1.0.0 | 2026-12-13 | Documentation baseline: created `docs/projectfullreport.md`, `docs/projectsystemdescription.md`, `whole structure and format/structure.md`. Repo state: 8 plugins (cmellesecondson 1.2.2, fenrealmblabla 1.1.3, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, ranobeapp 1.2.0, standardebooks 2.1.1, toastytranslations 1.2.0) |
@@ -41,23 +42,29 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 
 | ID | Name | Status | Introduced in | Last verified in | Removed in | Components | Notes |
 |---|---|---|---|---|---|---|---|
-| F-001 | Plugin: CMelle – Second Son of a Mage Family (`cmellesecondson`) | Working | plugin 1.1.0 (2026-10-05) | v1.0.0 (build only) | — | C-001, C-009 | Single-novel WordPress blog source; current plugin v1.2.3 (2.1.0: `defaultCover` removed, cover left unset when none); covered by `smoke-test.mjs` |
+| F-001 | Plugin: CMelle – Second Son of a Mage Family (`cmellesecondson`) | Working | plugin 1.1.0 (2026-10-05) | v2.1.1 (live check 2026-12-13: 4/4 PASS; smoke test) | — | C-001, C-009 | Single-novel WordPress blog source; current plugin v1.2.3 (2.1.0: `defaultCover` removed, cover left unset when none); covered by `smoke-test.mjs` |
 | F-002 | Plugin: Fenrir Realm (Blabla) (`fenrealmblabla`) — browse, search, novel + chapter list, filters (status/sort/genres), `hideLocked` setting | **Removed** | plugin 1.0.0 (2026-10-25) | v1.0.0 (build + smoke test) | 2.0.0 | C-002, C-009 | Last working plugin v1.1.3. Restore: see R-003 |
 | F-003 | Fenrir encrypted-chapter reading (read-token → `fr_read` cookie → AES-GCM decrypt, TipTap→HTML, decoy/honeypot cleanup) | **Removed** | plugin 1.1.x (first in git: 1.1.1, 2026-10-25) | v1.0.0 (smoke test) | 2.0.0 | C-002, C-012 | Self-contained AES/SHA/UTF-8/base64 helpers (no TextEncoder/atob). Site may change crypto at any time |
-| F-004 | Plugin: Project Gutenberg (`gutenberg`) — catalogue, sort/language filters, metadata + summary, chapters split from HTML edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-003, C-013, C-009 | Current plugin v1.3.1 |
-| F-005 | Plugin: Novelpia Global (`novelpiaglobal`) — ranking/all/originals/edited/completed, tag include/exclude, optional login cookies | Working | plugin 1.1.0 (2026-10-03) | v1.0.0 (build + smoke test) | — | C-004, C-012, C-009 | Current plugin v2.2.1 (2.1.0: `defaultCover` removed; version set above the abandoned 2.0.0–2.2.0 line so every install sees an update, KI-004) |
-| F-006 | Plugin: OpenChapter (`openchapter`) — category lists, chapters built from Gutenberg edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-005, C-013, C-009 | Current plugin v2.2.1 |
+| F-004 | Plugin: Project Gutenberg (`gutenberg`) — catalogue, sort/language filters, metadata + summary, chapters split from HTML edition | Working | plugin 1.0.0 (2026-12-09) | v2.1.1 (live check 2026-12-13: 4/4 PASS; smoke test in CI) | — | C-003, C-013, C-009 | Current plugin v1.3.1 |
+| F-005 | Plugin: Novelpia Global (`novelpiaglobal`) — ranking/all/originals/edited/completed, tag include/exclude, optional login cookies | Working | plugin 1.1.0 (2026-10-03) | v2.1.1 (live check 2026-12-13: list/search/novel PASS, chapter FAIL → fixed in 2.2.2, KI-010; re-check pending) | — | C-004, C-012, C-009 | Current plugin v2.2.2 (2.2.2: chapter fetch fixed by forwarding the anonymous `USERKEY` cookie; 2.2.1/2.1.0: `defaultCover` removed; version set above the abandoned 2.0.0–2.2.0 line so every install sees an update, KI-004) |
+| F-006 | Plugin: OpenChapter (`openchapter`) — category lists, chapters built from Gutenberg edition | Working | plugin 1.0.0 (2026-12-09) | v2.1.1 (smoke test in CI; live check INCONCLUSIVE, KI-011) | — | C-005, C-013, C-009 | Current plugin v2.2.1 |
 | F-007 | Plugin: Ranobe (`ranobeapp`) — needs Cookie setting; volume text from EPUB; optional illustrations | **Removed** | plugin 1.0.0 (2026-10-13) | v1.0.0 (build only) | 2.0.0 | C-006, C-009 | Last working plugin v1.2.0. Restore: see R-004 |
-| F-008 | Plugin: Standard Ebooks (`standardebooks`) — sort/subject filters, TOC or single-page chapters, endnote tidy | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-007, C-013, C-009 | Current plugin v2.1.1 |
-| F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v1.0.0 (build only) | — | C-008, C-009 | Current plugin v1.2.1 (2.1.0: `defaultCover` removed); no automated test (P-009) |
+| F-008 | Plugin: Standard Ebooks (`standardebooks`) — sort/subject filters, TOC or single-page chapters, endnote tidy | Working | plugin 1.0.0 (2026-12-09) | v2.1.1 (live check 2026-12-13: 4/4 PASS; smoke test in CI) | — | C-007, C-013, C-009 | Current plugin v2.1.1 |
+| F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v2.1.1 (live check 2026-12-13: 4/4 PASS) | — | C-008, C-009 | Current plugin v1.2.1 (2.1.0: `defaultCover` removed); no automated test (P-009) |
 | F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v2.0.0 (run green 2026-12-13) | — | C-010, C-011, C-014, C-016 | Workflow "Build plugins"; since 2.1.0 upstream is pinned to `a01cc12…` and `docs/**` pushes are ignored (KI-003 fixed) |
 | F-011 | Manifest rewrite with icon cache-busting (`?v=<version>`) | Working | 2026-12-11 (`e19bba7`) | v1.0.0 | — | C-011 | Publishes only ids found in `plugins/english/*.ts` |
-| F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | Only toastytranslations has no test (P-009). Local run 2026-12-13: all pass |
+| F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | Only toastytranslations has no test (P-009). 2.1.1 adds a Novelpia chapter regression test (anonymous `USERKEY` forwarded). Local run 2026-12-13: all pass |
 | F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
-| F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Partial | v2.1.0 (2026-12-13) | — (first run pending) | — | C-018 | Runs after each successful build or manually; skips if the tag exists |
-| F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Partial | v2.1.0 (2026-12-13) | — (first run pending) | — | C-017 | Results to be recorded in this registry (KI-009) |
+| F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists |
+| F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) |
 
 ## 4. Changelog
+
+### v2.1.1 — 2026-12-13
+- **Added:** regression test in `scripts/smoke-test.mjs` (Novelpia `parseChapter` must forward the viewer page's anonymous `USERKEY`; fails on 2.2.1, passes on 2.2.2).
+- **Changed:** `novelpiaglobal` 2.2.1 → 2.2.2 (`requestHeaders`, `getJson`, `parseChapter`, new `cookieFromResponse`); `live-check.yml` publishes its report as job annotations.
+- **Fixed:** KI-010 — Novelpia `parseChapter` failed with "did not return chapter … (HTTP 400)" for anonymous readers. Cause (found with the live check + request probes): the viewer page issues an anonymous `USERKEY` cookie and the chapter ticket is bound to it; the content API returns 400 without that cookie, 200 with it.
+- **Removed:** temporary `.github/workflows/diag-temp.yml` (R-007).
 
 ### v2.1.0 — 2026-12-13
 - **Added:** `.github/workflows/live-check.yml` (manual live check), `.github/workflows/release.yml` (auto release by project version); `smoke-test-books.mjs` step in `build.yml`.
@@ -112,6 +119,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | ID | What | Removed in | Why | Last working version / how to restore |
 |---|---|---|---|---|
 | R-001 | `README.md` (Novelpia-only install instructions, 44 lines) | 2026-10-03 (`bf4cfb8`) | Deleted during upload churn; outdated once repo became multi-plugin | `git show bf4cfb8^:README.md` |
+| R-007 | `.github/workflows/diag-temp.yml` (temporary Novelpia/OpenChapter probe workflow) | 2.1.1 (2026-12-13) | Served its purpose (root-caused KI-010, showed openchapter.io is reachable) | `git show 45470d4:.github/workflows/diag-temp.yml` |
 | R-005 | 7 whitespace-only placeholder files: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, toastytranslations/f.txt}` | 2.1.0 (2026-12-13) | Web-upload leftovers (one newline byte each) | Nothing to restore (no content); `git show c0fb196:<path>` if ever needed |
 | R-006 | Branch `dvhgg05-del-patch-1` (1 commit `a243b92`: added a Novelpia icon under `.dist`) | 2.1.0 (2026-12-13) | Obsolete; `.dist` is regenerated by CI | Tip was `a243b920a1e44fde2730c1b54d599504ce511784`; GitHub may still serve it by SHA for a while |
 | R-003 | Plugin `fenrealmblabla` (Fenrir Realm, F-002/F-003) incl. Fenrir smoke test + CI step | 2.0.0 (2026-12-13) | Removed at owner's request | Last working: plugin 1.1.3 @ commit `c0fb196`. Restore: `git checkout c0fb196 -- plugins/english/fenrealmblabla.ts public/static/src/en/fenrealmblabla scripts/smoke-test-fenrealmblabla.mjs`, then re-add the "Smoke-test the fenrealmblabla bundle" step to `build.yml` (`BASE_DIR: ${{ github.workspace }}/base`, `run: node scripts/smoke-test-fenrealmblabla.mjs`) |
@@ -130,7 +138,9 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | KI-006 | ✅ **Fixed in 2.1.0** — empty placeholder files from web uploads: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, toastytranslations/f.txt}` (`ranobeapp/G.txt` deleted in 2.0.0 with the plugin) | Cosmetic only (CI copies only `*.ts` and `icon.png` into the published set) | P-005 (needs owner OK) |
 | KI-007 | ✅ **Fixed in 2.1.0** — stale unmerged branch `dvhgg05-del-patch-1` (1 commit adding a `.dist` Novelpia icon, 2026-10-03) | None | P-007 |
 | KI-008 | ~~`fenrealmblabla.ts` header comment said "v1.1.0" while `PLUGIN_VERSION` was `1.1.3`~~ | Obsolete — plugin removed in 2.0.0 | — |
-| KI-009 | Live-site behaviour of all 6 remaining plugins not verified at baseline (no live check in CI; sandbox network limited to GitHub) | Sites may have changed since last upload | P-008 |
+| KI-009 | ✅ **Addressed in 2.1.1** — live-site behaviour of the 6 plugins was unverified at baseline | `live-check.yml` ran 2026-12-13: cmellesecondson, gutenberg, standardebooks, toastytranslations 4/4 PASS; novelpiaglobal 3/4 (KI-010, fixed); openchapter INCONCLUSIVE (KI-011) | P-008 |
+| KI-010 | ✅ **Fixed in 2.1.1** — Novelpia chapter reading failed (HTTP 400) when no own session is configured | Readers could not open chapters unless the app happened to attach the cookie | Root cause and fix in §4 v2.1.1. Re-verify live after deploy (P-010) |
+| KI-011 | openchapter live check is INCONCLUSIVE | Not a plugin fault: upstream's checker (Node HEAD request, custom UA) cannot connect, while `curl` with a normal UA gets HTTP 200 (57 KB page) from the same runner | Plugin logic is covered by the real-page smoke test (in CI). A true live check would need a different client; low priority |
 
 ## 7. Pending tasks
 
@@ -143,7 +153,8 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | P-005 | ✅ Done 2.1.0 — delete empty placeholder `.txt` files | Low | KI-006 |
 | P-006 | ✅ Done 2.1.0 — Novelpia version > 2.2.0 | Low | KI-004 |
 | P-007 | ✅ Done 2.1.0 — delete branch `dvhgg05-del-patch-1` | Low | KI-007 |
-| P-008 | Run `live-check.yml` (added 2.1.0) for each plugin and record results in §3 "Last verified in" | Medium | KI-009, F-015 |
+| P-008 | ✅ Done 2.1.1 — run `live-check.yml` for each plugin and record results in §3 "Last verified in" | Medium | KI-009, F-015 |
+| P-010 | Re-run `live-check.yml` for `novelpiaglobal` after 2.2.2 is deployed and record the result in §3 (F-005) | High | KI-010 |
 | P-009 | Add a smoke test for toastytranslations (needs a saved real page; sandbox cannot fetch sites) | Low | F-012 |
 
 ## 8. Modules

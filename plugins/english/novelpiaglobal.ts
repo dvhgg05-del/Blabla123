@@ -119,6 +119,7 @@ function setting(key: string): string {
 function requestHeaders(
   extra: Record<string, string> = {},
   withLoginAt = true,
+  sessionUserKey = '',
 ): Record<string, string> {
   const headers = { ...BASE_HEADERS, ...extra };
   const loginAt = setting('loginAt');
@@ -127,20 +128,29 @@ function requestHeaders(
 
   if (loginAt && withLoginAt) headers['login-at'] = loginAt;
 
+  // The viewer page issues an anonymous USERKEY cookie and binds its chapter
+  // ticket to it; the content API answers HTTP 400 without that cookie. The
+  // user's own USERKEY (plugin settings) always takes priority.
   const cookies: string[] = [];
-  if (userKey) cookies.push(`USERKEY=${userKey}`);
+  if (userKey || sessionUserKey) {
+    cookies.push(`USERKEY=${userKey || sessionUserKey}`);
+  }
   if (tKey) cookies.push(`TKEY=${tKey}`);
   if (cookies.length) {
-    cookies.push('last_login=basic');
+    if (userKey || tKey) cookies.push('last_login=basic');
     headers.Cookie = cookies.join('; ');
   }
 
   return headers;
 }
 
-async function getJson(url: string, withLoginAt = true): Promise<any> {
+async function getJson(
+  url: string,
+  withLoginAt = true,
+  sessionUserKey = '',
+): Promise<any> {
   const response = await fetchApi(url, {
-    headers: requestHeaders({}, withLoginAt),
+    headers: requestHeaders({}, withLoginAt, sessionUserKey),
   });
   if (!response.ok) throw httpError(response.status);
 
@@ -168,6 +178,21 @@ async function getNovelJson(url: string): Promise<any> {
     }
     throw error;
   }
+}
+
+// Reads one cookie value from a response's Set-Cookie header(s); '' if the
+// runtime does not expose them.
+function cookieFromResponse(response: any, name: string): string {
+  const headers = response?.headers;
+  let raw: string[] = [];
+  if (headers && typeof headers.getSetCookie === 'function') {
+    raw = headers.getSetCookie();
+  } else {
+    const single = headers?.get?.('set-cookie');
+    if (single) raw = [single];
+  }
+  const match = raw.join(', ').match(new RegExp(`(?:^|[\\s,;])${name}=([^;,\\s]+)`));
+  return match ? match[1] : '';
 }
 
 async function getText(url: string): Promise<string> {
@@ -823,7 +848,7 @@ class NovelpiaGlobal implements Plugin.PluginBase {
   name = 'Novelpia Global';
   icon = 'src/en/novelpiaglobal/icon.png';
   site = SITE;
-  version = '2.2.1';
+  version = '2.2.2';
   // Novelpia's /novels page has no sort control. These are the listing
   // links the site itself uses (tab=1, tab=3, flag_complete=1).
   filters = {
@@ -1008,8 +1033,16 @@ class NovelpiaGlobal implements Plugin.PluginBase {
     // The viewer page is optional: it carries a ticket and the chapter title,
     // but the API can mint a ticket on its own.
     let viewerHtml = '';
+    let sessionUserKey = '';
     try {
-      viewerHtml = await getText(`${SITE}/viewer/${episodeNo}`);
+      const viewer = await fetchApi(`${SITE}/viewer/${episodeNo}`, {
+        headers: requestHeaders({
+          Accept: 'text/html,application/xhtml+xml',
+        }),
+      });
+      if (!viewer.ok) throw httpError(viewer.status);
+      sessionUserKey = cookieFromResponse(viewer, 'USERKEY');
+      viewerHtml = await viewer.text();
     } catch (_error) {
       viewerHtml = '';
     }
@@ -1024,6 +1057,8 @@ class NovelpiaGlobal implements Plugin.PluginBase {
       try {
         contentPayload = await getJson(
           `${API}/v1/novel/episode/content?_t=${encodeURIComponent(token)}`,
+          true,
+          sessionUserKey,
         );
         return true;
       } catch (error) {
@@ -1042,6 +1077,8 @@ class NovelpiaGlobal implements Plugin.PluginBase {
       try {
         const ticketPayload = await getJson(
           `${API}/v1/novel/episode?episode_no=${encodeURIComponent(episodeNo)}`,
+          true,
+          sessionUserKey,
         );
         for (const token of collectTicketsFromPayload(ticketPayload)) {
           if (await attempt(token)) break;

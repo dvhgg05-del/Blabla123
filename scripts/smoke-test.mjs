@@ -81,6 +81,53 @@ assert.deepStrictEqual(inc.map(n => n.path), ['/novel/1', '/novel/3'], 'tag incl
 const exc = await plugin.popularNovels(1, tagOpts([], ['Harem']));
 assert.deepStrictEqual(exc.map(n => n.path), ['/novel/2'], 'tag exclude is broken');
 
+// parseChapter: the viewer page issues an anonymous USERKEY cookie and the
+// content API answers HTTP 400 without it (regression found by the live check).
+{
+  const calls = [];
+  const chapterStubs = {
+    ...stubs,
+    '@libs/fetch': {
+      fetchApi: async (url, init = {}) => {
+        const cookie = (init.headers || {}).Cookie;
+        calls.push({ url, cookie });
+        if (url.includes('/viewer/')) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => 'USERKEY=anon123; Path=/; Domain=.novelpia.com' },
+            text: async () =>
+              '<html><body><script id="__NUXT_DATA__">["eyJhbGciOi.payload.sig"]</script></body></html>',
+          };
+        }
+        if (url.includes('/v1/novel/episode/content')) {
+          const ok = cookie === 'USERKEY=anon123';
+          return {
+            ok,
+            status: ok ? 200 : 400,
+            text: async () =>
+              ok ? JSON.stringify({ result: { data: { epi_content: '<p>Hello chapter</p>' } } }) : '{}',
+          };
+        }
+        return { ok: false, status: 404, text: async () => '' };
+      },
+    },
+  };
+  const chapterMod = { exports: {} };
+  new Function('require', 'module', 'exports', fs.readFileSync(bundlePath, 'utf8'))(
+    id => {
+      if (id in chapterStubs) return chapterStubs[id];
+      throw new Error(`Unstubbed require in bundle: ${id}`);
+    },
+    chapterMod,
+    chapterMod.exports,
+  );
+  const chapterHtml = await chapterMod.exports.default.parseChapter('/viewer/123');
+  assert.ok(chapterHtml.includes('Hello chapter'), 'Novelpia parseChapter returned no chapter text');
+  const contentCall = calls.find(call => call.url.includes('/v1/novel/episode/content'));
+  assert.strictEqual(contentCall?.cookie, 'USERKEY=anon123', 'Anonymous USERKEY from the viewer page was not forwarded');
+}
+
 console.log(`Smoke test passed for ${plugin.name} v${plugin.version}`);
 
 // ---- second plugin: CMelle single-novel WordPress source -------------------

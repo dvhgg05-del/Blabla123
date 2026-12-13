@@ -1,9 +1,9 @@
 # Project System Description — Blabla123
 
-**Version:** 2.1.0
+**Version:** 2.1.1
 **Last updated:** 2026-12-13
-**Reflects repo state:** `main` after the v2.1.0 fix batch (v2.0.0 = `ef06ff6`, v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectfullreport.md` (v2.1.0)
+**Reflects repo state:** `main` after v2.1.1 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectfullreport.md` (v2.1.1)
 **Repo:** https://github.com/dvhgg05-del/Blabla123
 
 ---
@@ -71,7 +71,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | C-001 | `cmellesecondson.ts` | Single-novel WordPress blog source ("How to Survive as the Second Son of a Mage Family") | blog HTML → NovelItem / SourceNovel / chapter HTML | C-009, `cheerio` | F-001 |
 | C-002 | ~~`fenrealmblabla.ts`~~ **(REMOVED in 2.0.0)** | Fenrir Realm JSON-API source incl. read-token + AES-GCM chapter decryption, decoy/honeypot cleaning, TipTap → HTML | `fenrirealm.com/api/new/v2/*` JSON → novels/chapters/HTML | C-009, `@libs/storage`, `@libs/defaultCover` | F-002, F-003 (removed) |
 | C-003 | `gutenberg.ts` | Project Gutenberg catalogue + book metadata; splits the single HTML edition into chapters at `<h2>`/`<h3>` (and `div.chapter`/`h5` layouts) | gutenberg.org HTML/RDF → novels, chapters | C-009, `@libs/pluginError` | F-004 |
-| C-004 | `novelpiaglobal.ts` | Novelpia Global listings (ranking, all, originals, edited, completed), tag include/exclude, episodes + viewer tickets, optional login cookies | site HTML + `api-global.novelpia.com` JSON → novels/chapters | C-009, `@libs/storage` | F-005 |
+| C-004 | `novelpiaglobal.ts` | Novelpia Global listings (ranking, all, originals, edited, completed), tag include/exclude, episodes + viewer tickets (the viewer page's anonymous `USERKEY` cookie is forwarded to the content API), optional login cookies | site HTML + `api-global.novelpia.com` JSON → novels/chapters | C-009, `@libs/storage` | F-005 |
 | C-005 | `openchapter.ts` | OpenChapter lists/categories; chapters built from the matching Project Gutenberg HTML edition (fallback: reader page) | openchapter.io HTML + gutenberg.org HTML → novels/chapters | C-009, `@libs/pluginError` (shares the Gutenberg-edition parsing approach with C-003; no code import) | F-006 |
 | C-006 | ~~`ranobeapp.ts`~~ **(REMOVED in 2.0.0)** | Ranobe (staging) library; needs user Cookie; reads a volume by downloading its EPUB and extracting text (optional illustrations) | site HTML + EPUB → novels/volume-chapters | C-009, `@libs/storage`, `@libs/defaultCover` | F-007 (removed) |
 | C-007 | `standardebooks.ts` | Standard Ebooks catalogue (sort + subject filters); chapters from text TOC or single-page edition; endnote tidy | standardebooks.org HTML → novels/chapters | C-009, `@libs/pluginError` | F-008 |
@@ -79,12 +79,12 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | C-009 | Icons (`public/static/src/en/*`) | Plugin artwork | PNG → `.dist/static/...` | C-011 | F-001…F-009 |
 | C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests (Novelpia/CMelle + ebooks), bot commit | push to `main` (ignores `.dist/**`, `docs/**`, `whole structure and format/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
 | C-011 | `scripts/rewrite-manifest.mjs` | Filters upstream manifest to this repo's ids, copies built JS + icons, rewrites `url`/`iconUrl` (`?v=<version>`) | `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF` → `.dist/` | C-016 | F-010, F-011 |
-| C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia and CMelle bundles with stubbed `fetch` to catch ES5-compile bugs | `.dist/plugins/english/{novelpiaglobal,cmellesecondson}.js` → pass/fail | C-004, C-001 | F-012 |
+| C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia and CMelle bundles with stubbed `fetch` to catch ES5-compile bugs, incl. the Novelpia anonymous-`USERKEY` chapter regression | `.dist/plugins/english/{novelpiaglobal,cmellesecondson}.js` → pass/fail | C-004, C-001 | F-012 |
 | C-013 | `scripts/smoke-test-books.mjs` + `scripts/fixtures/` | Real-page tests for the three ebook plugins | fixtures + bundles → pass/fail | C-003, C-005, C-007 | F-012 |
 | C-014 | `.dist/` (generated) | Published artifact set consumed by the app | — | C-010 | F-010 |
 | C-015 | `docs/` + `whole structure and format/` | Project memory and upstream-format reference | — | — | F-013 |
 | C-016 | Upstream build env (external) | `npm ci`, `build:compile`, `build:manifest`, supplies `@libs/*` and `cheerio` | upstream `master` | GitHub | F-010 |
-| C-017 | `.github/workflows/live-check.yml` | Manual live-site check (upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
+| C-017 | `.github/workflows/live-check.yml` | Manual live-site check (upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary and as job annotations (readable via the API) | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
 | C-018 | `.github/workflows/release.yml` | Creates tag `vX.Y.Z` + GitHub Release (notes from report changelog, attaches `.dist/plugins*.json`) when the project version is new | `docs/projectfullreport.md` version → release | C-010, C-014 | F-014 |
 
 ## 5. Data flow — how the system works
@@ -100,7 +100,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 
 **Release (after a successful "Build plugins" run, or manually):** `release.yml` reads `**Version:**` from `docs/projectfullreport.md`; if tag `v<version>` does not exist it creates the release at current `main` (so it includes the bot's `.dist` commit) with the matching changelog section as notes. Docs-only version bumps do not trigger a build, so start `release.yml` manually in that case.
 
-**Live check (manual):** `live-check.yml` repeats the inject step and runs upstream `scripts/live-check-plugin.js` on the chosen plugins against the real sites; INCONCLUSIVE means blocked/unreachable, not a plugin bug.
+**Live check (manual):** `live-check.yml` repeats the inject step and runs upstream `scripts/live-check-plugin.js` on the chosen plugins against the real sites; INCONCLUSIVE means blocked/unreachable, not a plugin bug (e.g. openchapter: Cloudflare drops Node's request while a normal client gets through). The report is also published as job annotations because the sandbox that maintains these docs cannot download run logs.
 
 **Runtime (in the LNReader app):** manifest → user installs plugin → app downloads `url` JS, evaluates it, shows `iconUrl`. Calls per screen: `popularNovels` (browse/filters) → `parseNovel` (details + chapter list) → `parseChapter` (HTML to render); `searchNovels` for search. Plugin settings live in the app's per-plugin `storage`.
 
@@ -162,7 +162,8 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | D-12 | Release is driven by the version in the docs, idempotent by tag | One source of truth for the version; every successful build is a safe no-op unless the version is new |
 | D-13 | Live check is manual, not part of the build | Third-party sites fail or block runners at random; INCONCLUSIVE results must not block publishing |
 | D-14 | Omit `cover` when a site has none (no `defaultCover`) | Upstream removed the helper; the app shows its own placeholder |
+| D-15 | Novelpia chapter requests forward the `USERKEY` cookie issued by the viewer page (user's own `userKey` setting wins) | The chapter ticket is bound to that cookie; without it the content API answers HTTP 400 (found via live check, 2.2.2). Runtimes without a shared cookie jar (Node, some app builds) need it sent explicitly |
 
 ## 8. Version this file reflects
 
-System description **v2.1.0** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
+System description **v2.1.1** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
