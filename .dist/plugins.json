@@ -9,15 +9,6 @@
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/cmellesecondson/icon.png?v=1.2.2"
   },
   {
-    "id": "fenrealmblabla",
-    "name": "Fenrir Realm (Blabla)",
-    "site": "https://fenrirealm.com",
-    "lang": "English",
-    "version": "1.1.3",
-    "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/fenrealmblabla.js",
-    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/fenrealmblabla/icon.png?v=1.1.3"
-  },
-  {
     "id": "gutenberg",
     "name": "Project Gutenberg",
     "site": "https://www.gutenberg.org",
@@ -43,15 +34,6 @@
     "version": "2.2.1",
     "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/openchapter.js",
     "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/openchapter/icon.png?v=2.2.1"
-  },
-  {
-    "id": "ranobeapp",
-    "name": "Ranobe",
-    "site": "https://staging.ranobe.app",
-    "lang": "English",
-    "version": "1.2.0",
-    "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/ranobeapp.js",
-    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/ranobeapp/icon.png?v=1.2.0"
   },
   {
     "id": "standardebooks",
