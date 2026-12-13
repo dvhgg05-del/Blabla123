@@ -7,31 +7,56 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe Novelpia and OpenChapter
+      - name: Mirror the Novelpia parseChapter flow
+        shell: bash
         run: |
-          set +e
-          enc() { sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g'; }
-          out=""
-          add() { out="$out$1"$'\n'; }
-          H=(-H 'Accept: application/json, text/plain, */*' -H 'Accept-Language: en-US,en;q=0.9' -H 'Origin: https://global.novelpia.com' -H 'Referer: https://global.novelpia.com/' -H 'X-Requested-With: XMLHttpRequest')
-          API=https://api-global.novelpia.com
-          for ep in 869660; do
-            add "== episode $ep: viewer page"
-            code=$(curl -s -m 25 -o /tmp/viewer.html -w '%{http_code}' -H 'Accept: text/html,application/xhtml+xml' "${H[@]}" "https://global.novelpia.com/viewer/$ep"); add "viewer HTTP $code, bytes $(wc -c < /tmp/viewer.html), jwt-like strings: $(grep -o 'eyJ[A-Za-z0-9._-]\{20,\}' /tmp/viewer.html | sort -u | wc -l)"
-            add "== mint ticket: GET /v1/novel/episode?episode_no=$ep"
-            code=$(curl -s -m 25 -o /tmp/t.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/episode?episode_no=$ep"); add "HTTP $code"; add "$(head -c 700 /tmp/t.json)"
-            for tok in $(cat /tmp/t.json /tmp/viewer.html | grep -o 'eyJ[A-Za-z0-9._-]\{20,\}' | sort -u | head -3); do
-              add "== content with ticket ${tok:0:12}..."
-              code=$(curl -s -m 25 -o /tmp/c.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/episode/content?_t=$tok"); add "HTTP $code"; add "$(head -c 500 /tmp/c.json)"
-            done
-          done
-          add "== ranking sample (is the API reachable at all?)"
-          code=$(curl -s -m 25 -o /tmp/r.json -w '%{http_code}' "${H[@]}" "$API/v1/novel/list?rows=3&page=0&sort=DAILY" ); add "list HTTP $code: $(head -c 200 /tmp/r.json)"
-          echo "::notice title=Novelpia diagnostics::$(printf '%s' "$out" | enc)"
-          out=""
-          add "== openchapter.io"
-          add "DNS: $(getent hosts openchapter.io || echo 'no DNS answer')"
-          code=$(curl -sS -m 25 -o /tmp/o.html -w '%{http_code}' -I https://openchapter.io 2>/tmp/o.err); add "HEAD HTTP $code $(head -c 200 /tmp/o.err)"
-          code=$(curl -sS -m 25 -o /tmp/o.html -w '%{http_code}' -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' https://openchapter.io/ 2>/tmp/o.err); add "GET HTTP $code bytes $(wc -c < /tmp/o.html) $(head -c 200 /tmp/o.err)"
-          add "title: $(grep -o '<title>[^<]*' /tmp/o.html | head -1)"
-          echo "::notice title=OpenChapter diagnostics::$(printf '%s' "$out" | enc)"
+          cat > /tmp/probe.py <<'PY'
+          import re, json, urllib.request, urllib.error, sys, urllib.parse
+          SITE='https://global.novelpia.com'; API='https://api-global.novelpia.com'
+          H={'Accept':'application/json, text/plain, */*','Accept-Language':'en-US,en;q=0.9','Origin':SITE,'Referer':SITE+'/','X-Requested-With':'XMLHttpRequest','User-Agent':'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'}
+          out=[]
+          def get(url, accept=None):
+              h=dict(H)
+              if accept: h['Accept']=accept
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(url,headers=h),timeout=25)
+                  return r.status, r.read().decode('utf-8','replace')
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode('utf-8','replace')
+              except Exception as e:
+                  return 0, repr(e)
+          def walk(o, found):
+              if isinstance(o, dict):
+                  for k,v in o.items():
+                      if k in ('_t','t','token') and isinstance(v,str): found.append((k,v))
+                      walk(v, found)
+              elif isinstance(o, list):
+                  for v in o: walk(v, found)
+          for ep in ('869660',):
+              out.append('== episode '+ep)
+              st, html = get(SITE+'/viewer/'+ep, 'text/html,application/xhtml+xml')
+              m = re.search(r'<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+              nuxt = m.group(1) if m else ''
+              viewer = list(dict.fromkeys(re.findall(r'eyJhb[A-Za-z0-9_\-.]+', nuxt)))[:4]
+              out.append('viewer HTTP %s, bytes %d, NUXT script found: %s, eyJhb tickets: %d' % (st, len(html), bool(m), len(viewer)))
+              st, body = get(API+'/v1/novel/episode?episode_no='+ep)
+              out.append('mint HTTP %s' % st)
+              try:
+                  j = json.loads(body)
+                  res = j.get('result', {})
+                  out.append('mint result keys: %s' % list(res.keys()))
+                  for k,v in res.items():
+                      if isinstance(v, dict): out.append('  result.%s keys: %s' % (k, list(v.keys())[:25]))
+                  found=[]; walk(j, found)
+                  out.append('mint candidates (key,len,prefix): %s' % [(k,len(v),v[:6]) for k,v in found])
+              except Exception as e:
+                  found=[]; out.append('mint body not JSON: %r %s' % (e, body[:200]))
+              for label, tok in [('viewer',t) for t in viewer] + [('mint:'+k,v) for k,v in found]:
+                  st, body = get(API+'/v1/novel/episode/content?_t='+urllib.parse.quote(tok, safe=''))
+                  try: j=json.loads(body); data=(j.get('result') or {}).get('data') or {}; info='data keys=%s' % [k for k in data.keys()][:12]
+                  except Exception: info=body[:150]
+                  out.append('content via %s ticket(len %d): HTTP %s %s' % (label, len(tok), st, info))
+          msg='\n'.join(out).replace('%','%25').replace('\r','%0D').replace('\n','%0A')
+          print('::notice title=Novelpia mirror diagnostics::'+msg)
+          PY
+          python3 /tmp/probe.py
