@@ -1,0 +1,146 @@
+# Project Full Report — Blabla123
+
+**Version:** 1.0.0
+**Last updated:** 2026-12-13
+**Reflects repo state:** `main` @ `bd4a1ff` (2026-12-11)
+**Companion file:** `docs/projectsystemdescription.md` (v1.0.0)
+
+---
+
+## 1. Overview
+
+| Item | Value |
+|---|---|
+| Name | Blabla123 |
+| Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
+| Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
+| Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
+| Current project version | **1.0.0** (documentation baseline) |
+| Plugins published | 8 (see §3) |
+| First commit | 2026-10-03 |
+| Last commit | 2026-12-11 |
+
+**Versioning policy**
+- *Project version* (this file): MAJOR = breaking change (manifest URL/layout change, plugin id rename/removal); MINOR = new plugin or new feature set; PATCH = fixes / doc-only batches.
+- *Plugin version* (`version` field in each `.ts`): bumped on **every** change to that plugin (patch = selector/compat fix, minor = feature/filter/setting, major = breaking site/path rewrite). Tracked per feature in §3.
+- Bump the project version only when a meaningful batch is finished; log small edits under the current version.
+
+**Status legend (§3):** Working = compiles, published in manifest, CI green at that version. Live-site behaviour is **not** re-verified unless the notes say so. Partial / Broken / Removed as named.
+
+## 2. Version index
+
+| Version | Date | Summary |
+|---|---|---|
+| 1.0.0 | 2026-12-13 | Documentation baseline: created `docs/projectfullreport.md`, `docs/projectsystemdescription.md`, `whole structure and format/structure.md`. Repo state: 8 plugins (cmellesecondson 1.2.2, fenrealmblabla 1.1.3, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, ranobeapp 1.2.0, standardebooks 2.1.1, toastytranslations 1.2.0) |
+
+History before 1.0.0 is not versioned at project level; it is reconstructed per plugin in §4 ("Pre-baseline history").
+
+## 3. Feature registry
+
+| ID | Name | Status | Introduced in | Last verified in | Removed in | Components | Notes |
+|---|---|---|---|---|---|---|---|
+| F-001 | Plugin: CMelle – Second Son of a Mage Family (`cmellesecondson`) | Working | plugin 1.1.0 (2026-10-05) | v1.0.0 (build only) | — | C-001, C-009 | Single-novel WordPress blog source; current plugin v1.2.2; uses deprecated `defaultCover` (KI-002) |
+| F-002 | Plugin: Fenrir Realm (Blabla) (`fenrealmblabla`) — browse, search, novel + chapter list, filters (status/sort/genres), `hideLocked` setting | Working | plugin 1.0.0 (2026-10-25) | v1.0.0 (build + smoke test) | — | C-002, C-009 | Current plugin v1.1.3; uses deprecated `defaultCover` (KI-002) |
+| F-003 | Fenrir encrypted-chapter reading (read-token → `fr_read` cookie → AES-GCM decrypt, TipTap→HTML, decoy/honeypot cleanup) | Working | plugin 1.1.x (first in git: 1.1.1, 2026-10-25) | v1.0.0 (smoke test) | — | C-002, C-012 | Self-contained AES/SHA/UTF-8/base64 helpers (no TextEncoder/atob). Site may change crypto at any time |
+| F-004 | Plugin: Project Gutenberg (`gutenberg`) — catalogue, sort/language filters, metadata + summary, chapters split from HTML edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-003, C-013, C-009 | Current plugin v1.3.1 |
+| F-005 | Plugin: Novelpia Global (`novelpiaglobal`) — ranking/all/originals/edited/completed, tag include/exclude, optional login cookies | Working | plugin 1.1.0 (2026-10-03) | v1.0.0 (build + smoke test) | — | C-004, C-012, C-009 | Current plugin v1.7.0; uses deprecated `defaultCover`; version line 2.x was published then abandoned (KI-004) |
+| F-006 | Plugin: OpenChapter (`openchapter`) — category lists, chapters built from Gutenberg edition | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-005, C-013, C-009 | Current plugin v2.2.1 |
+| F-007 | Plugin: Ranobe (`ranobeapp`) — needs Cookie setting; volume text from EPUB; optional illustrations | Working | plugin 1.0.0 (2026-10-13) | v1.0.0 (build only) | — | C-006, C-009 | Current plugin v1.2.0; site is `staging.ranobe.app`; no automated test; uses deprecated `defaultCover` |
+| F-008 | Plugin: Standard Ebooks (`standardebooks`) — sort/subject filters, TOC or single-page chapters, endnote tidy | Working | plugin 1.0.0 (2026-12-09) | v1.0.0 (build + real-page smoke test, not in CI) | — | C-007, C-013, C-009 | Current plugin v2.1.1 |
+| F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v1.0.0 (build only) | — | C-008, C-009 | Current plugin v1.2.0; no automated test; uses deprecated `defaultCover` |
+| F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v1.0.0 (last 5 runs green, 2026-12-10/11) | — | C-010, C-011, C-014, C-016 | Single workflow "Build plugins"; depends on unpinned upstream `master` (KI-003) |
+| F-011 | Manifest rewrite with icon cache-busting (`?v=<version>`) | Working | 2026-12-11 (`e19bba7`) | v1.0.0 | — | C-011 | Publishes only ids found in `plugins/english/*.ts` |
+| F-012 | Compiled-bundle smoke tests | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | `smoke-test-books.mjs` exists but is **not run by CI** (KI-001); ranobeapp, toastytranslations, cmellesecondson have no test |
+| F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v1.0.0 | — | C-015 | Created in this session |
+
+## 4. Changelog
+
+### v1.0.0 — 2026-12-13
+- **Added:** `docs/projectfullreport.md`, `docs/projectsystemdescription.md`, `whole structure and format/structure.md`.
+- **Changed:** none (no plugin, script or workflow edited).
+- **Fixed:** none.
+- **Removed:** none.
+
+### Pre-baseline history (reconstructed from git; not project versions)
+
+**Plugin versions seen in git** (dates = first commit containing that version):
+
+| Plugin | Version → date (commit) |
+|---|---|
+| cmellesecondson | 1.1.0 → 10-05 (`d68cb31`) · 1.2.0 → 10-18 (`45c8f0d`) · 1.2.1 → 10-18 (`53b8de3`) · 1.2.2 → 10-19 (`16e725d`) |
+| fenrealmblabla | 1.0.0 → 10-25 (`e040e01`) · 1.1.1 → 10-25 (`ab5b649`) · 1.1.2 → 10-25 (`3f8be63`) · 1.1.3 → 10-25 (`e0fbe97`). 1.1.0 never committed |
+| gutenberg | 1.0.0 → 12-09 (`22363b4`) · 1.1.0 → 12-09 (`37c41b1`) · 1.2.0 → 12-09 (`94e8c1e`) · 1.3.0 → 12-10 (`2a5fab5`) · 1.3.1 → 12-11 (`e19bba7`) |
+| novelpiaglobal | 1.1.0 → 10-03 (`24fe48b`) · 1.1.1 · 1.3.0 · 1.3.2 · 1.4.0 · 1.4.1 · 1.4.2 · 1.5.0 · **2.0.0** (`5da0fbd`) · 2.1.0 · 2.2.0 · then back to 1.4.0 (`b83d3a3`) · 1.6.0 (`3f2fc2f`) · 1.7.0 (`61dc84f`), all on 10-03; 1.7.0 re-uploaded 10-05 (`d68cb31`) |
+| openchapter | 1.0.0 → 12-09 (`22363b4`) · 2.0.0 → 12-09 (`49e2fb1`) · 2.1.0 → 12-09 (`94e8c1e`) · 2.2.0 → 12-10 (`2a5fab5`) · 2.2.1 → 12-11 (`e19bba7`) |
+| ranobeapp | 1.0.0 → 10-13 (`0e14bb2`) · 1.1.0 → 10-14 (`39fb766`) · 1.2.0 → 10-18 (`13c7a8d`) |
+| standardebooks | 1.0.0 → 12-09 (`22363b4`) · 2.0.0 → 12-09 (`49e2fb1`) · 2.1.0 → 12-10 (`ec84e84`) · 2.1.1 → 12-11 (`e19bba7`) |
+| toastytranslations | 1.1.0 → 10-07 (`1e0af80`) · 1.2.0 → 10-07 (`47eb57f`) |
+
+**Notable changes (from commit messages / file headers):**
+
+| Date | Commit | Change |
+|---|---|---|
+| 2026-10-03 | `c1034f5` | Initial commit (README only) |
+| 2026-10-03 | many | Novelpia Global plugin and CI built through repeated web uploads; workflow/script files deleted and re-added several times |
+| 2026-10-25 | `777c567`…`829d5b2` | Repo reorganised (directories deleted and re-uploaded); Fenrir Realm plugin + smoke test added and iterated 1.0.0 → 1.1.3 (adds read-token flow, AES-GCM decryption, slug-based chapter links) |
+| 2026-12-09 | `22363b4` | Added Project Gutenberg, Standard Ebooks, OpenChapter plugins |
+| 2026-12-09 | `49e2fb1` | Read online HTML instead of EPUB; fixed descriptions |
+| 2026-12-09 | `94e8c1e` | Gutenberg: reliable descriptions (RDF + DOM fallbacks), chapter titles; OpenChapter builds chapters from Gutenberg edition |
+| 2026-12-10 | `2086d2f` | Fixes against real pages: full Gutenberg summary, `div.chapter`/`h5` splitting, list cards; real-page smoke test extended |
+| 2026-12-10 | `ec84e84` | Standard Ebooks 2.1.0: chapters from single-page TOC when contents page fails, tidy endnotes |
+| 2026-12-11 | `dde83c4` | Updated icons for openchapter, standardebooks, gutenberg |
+| 2026-12-11 | `e19bba7` | Version bumps + `?v=<version>` added to `iconUrl` so icons refresh |
+
+## 5. Removed features
+
+| ID | What | Removed in | Why | Last working version / how to restore |
+|---|---|---|---|---|
+| R-001 | `README.md` (Novelpia-only install instructions, 44 lines) | 2026-10-03 (`bf4cfb8`) | Deleted during upload churn; outdated once repo became multi-plugin | `git show bf4cfb8^:README.md` |
+| R-002 | Novelpia Global 2.0.0–2.2.0 line (superseded, not deleted as a feature) | 2026-10-03 (`b83d3a3` re-uploaded 1.4.0, then 1.6.0/1.7.0) | Reason not recorded in commits | Source: `git show 5da0fbd:plugins/english/novelpiaglobal.ts` (2.0.0), `226fa85` (2.2.0). Current line is 1.7.0 |
+
+## 6. Known issues and regressions
+
+| ID | Issue | Impact | Notes / evidence |
+|---|---|---|---|
+| KI-001 | `scripts/smoke-test-books.mjs` is not called by `build.yml` (only `smoke-test.mjs` [Novelpia] and `smoke-test-fenrealmblabla.mjs` run) | Gutenberg / OpenChapter / Standard Ebooks regressions are not caught in CI | Fix: add a step (P-001) |
+| KI-002 | Five plugins import `@libs/defaultCover` (cmellesecondson, fenrealmblabla, novelpiaglobal, ranobeapp, toastytranslations) | Upstream **removed** this helper; docs say old app builds still accept it but new/updated plugins must not use it. Future app versions may fail to load these plugins | Compile passes because `tsconfig.production.json` uses `noResolve`. Fix: leave `cover` unset (P-002) |
+| KI-003 | CI builds against upstream `LNReader/lnreader-plugins@master` (unpinned); workflow also runs on docs-only pushes | Upstream changes can break the build without any change here; wasted runs on doc commits | Use `[skip ci]` in docs commits or add `paths-ignore` (P-004) |
+| KI-004 | Novelpia version regression: 2.0.0–2.2.0 were published (e.g. `7ac8422` "build: Novelpia Global 2.0.0"), then the line returned to 1.4.0 → 1.7.0 | Anyone who installed 2.x may not be offered the lower-numbered 1.7.0 as an update | Possible only; not confirmed in app. Fix idea: next Novelpia release uses a version > 2.2.0 (P-006) |
+| KI-005 | No tags or GitHub Releases exist; no release workflow | Project rule "release each major version via GitHub Action" cannot be followed yet | P-003 |
+| KI-006 | Empty placeholder files from web uploads: `.github/f.txt`, `.github/workflows/Gggfbuild.txt`, `plugins/english/no.txt`, `scripts/G.txt`, `public/static/src/en/{cmellesecondson/j.txt, novelpiaglobal/icn.txt, ranobeapp/G.txt, toastytranslations/f.txt}` | Cosmetic only (CI copies only `*.ts` and `icon.png` into the published set) | P-005 (needs owner OK) |
+| KI-007 | Stale unmerged branch `dvhgg05-del-patch-1` (1 commit adding a `.dist` Novelpia icon, 2026-10-03) | None | P-007 |
+| KI-008 | `fenrealmblabla.ts` header comment says "v1.1.0" while `PLUGIN_VERSION` is `1.1.3` | Cosmetic | Fix on next Fenrir change |
+| KI-009 | Live-site behaviour of all 8 plugins not verified at baseline (no live check in CI; sandbox network limited to GitHub) | Sites may have changed since last upload | P-008 |
+
+## 7. Pending tasks
+
+| ID | Task | Priority | Related |
+|---|---|---|---|
+| P-001 | Add `node scripts/smoke-test-books.mjs` step to `build.yml` | High | KI-001, F-012 |
+| P-002 | Remove `@libs/defaultCover` from 5 plugins (omit `cover` when missing); bump each plugin's patch version | Medium | KI-002 |
+| P-003 | Add a release workflow (GitHub Action) that tags/releases the project version after major changes | Medium | KI-005 |
+| P-004 | Decide: `paths-ignore` for `docs/**` and `whole structure and format/**`, and/or pin upstream ref | Low | KI-003 |
+| P-005 | Delete empty placeholder `.txt` files (ask owner first) | Low | KI-006 |
+| P-006 | Next Novelpia change: pick version > 2.2.0 if 2.x installs are a concern | Low | KI-004 |
+| P-007 | Delete or merge branch `dvhgg05-del-patch-1` (ask owner first) | Low | KI-007 |
+| P-008 | Run upstream `check:plugin` (live check) for each plugin, e.g. in a manual workflow, and record results in §3 "Last verified in" | Medium | KI-009 |
+| P-009 | Add smoke tests for ranobeapp, toastytranslations, cmellesecondson | Low | F-012 |
+
+## 8. Modules
+
+| Module | File(s) | Short description |
+|---|---|---|
+| cmellesecondson | `plugins/english/cmellesecondson.ts` (589 lines) | Single-novel source for a WordPress blog translation |
+| fenrealmblabla | `plugins/english/fenrealmblabla.ts` (1447) | Fenrir Realm JSON API source with encrypted-chapter support |
+| gutenberg | `plugins/english/gutenberg.ts` (618) | Project Gutenberg catalogue and online-HTML reader |
+| novelpiaglobal | `plugins/english/novelpiaglobal.ts` (1086) | Novelpia Global rankings/listings/tags/episodes |
+| openchapter | `plugins/english/openchapter.ts` (711) | OpenChapter public-domain books via Gutenberg editions |
+| ranobeapp | `plugins/english/ranobeapp.ts` (1232) | Ranobe library with EPUB-backed volumes (cookie required) |
+| standardebooks | `plugins/english/standardebooks.ts` (518) | Standard Ebooks catalogue and online reader |
+| toastytranslations | `plugins/english/toastytranslations.ts` (582) | Toasty Translations WordPress.com source |
+| Icons | `public/static/src/en/<id>/icon.png` | One 96x96 PNG per plugin |
+| CI workflow | `.github/workflows/build.yml` | Build, publish, smoke-test, bot-commit `.dist` |
+| Manifest rewriter | `scripts/rewrite-manifest.mjs` | Builds this repo's own `plugins.json` / `plugins.min.json` |
+| Smoke tests | `scripts/smoke-test.mjs`, `smoke-test-fenrealmblabla.mjs`, `smoke-test-books.mjs`, `scripts/fixtures/` | Compiled-bundle tests with stubbed network / saved pages |
+| Published output | `.dist/` | Generated artifacts the LNReader app downloads |
+| Docs | `docs/`, `whole structure and format/structure.md` | Project memory and LNReader plugin-format reference |
