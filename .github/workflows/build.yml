@@ -61,11 +61,6 @@ jobs:
           BASE_DIR: ${{ github.workspace }}/base
         run: node scripts/smoke-test.mjs
 
-      - name: Smoke-test the fenrealmblabla bundle
-        env:
-          BASE_DIR: ${{ github.workspace }}/base
-        run: node scripts/smoke-test-fenrealmblabla.mjs
-
       - name: Commit generated .dist files
         run: |
           git config user.name 'github-actions[bot]'

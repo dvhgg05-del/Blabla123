@@ -1,6 +1,6 @@
 # LNReader Plugin Structure & Format (reference)
 
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Last updated:** 2026-12-13
 **Source of truth:** https://github.com/lnreader/lnreader-plugins (branch `master`) — `docs/docs.md`, `docs/quickstart.md`, `docs/testing.md`, `docs/plugin-template.ts`, `CODING_STANDARDS.md`, `AGENTS.md`, `src/types/plugin.ts`, `package.json`, `tsconfig.production.json`
 **Applies to:** this repo (`dvhgg05-del/Blabla123`), which borrows the upstream build environment in CI (see §2).
@@ -209,8 +209,8 @@ This repo: `rewrite-manifest.mjs` re-emits only our ids with `url = https://raw.
 ## 15. Runtime gotchas (Hermes / ES5)
 
 - Compiled to **ES5 without `downlevelIteration`**: spreading a `Set`/`Map`/iterator (`[...set]`) silently becomes `[]`. Use plain arrays/objects instead (as every plugin in this repo does).
-- No Node-only or browser-only globals (`TextEncoder`, `atob`, `Buffer`, DOM) — supply self-contained replacements (as `fenrealmblabla.ts` does).
-- The app cancels a plugin call after ~30 s; budget long scrapes (see `ranobeapp.ts` `DISCOVERY_BUDGET_MS`).
+- No Node-only or browser-only globals (`TextEncoder`, `atob`, `Buffer`, DOM) — supply self-contained replacements (as the removed `fenrealmblabla.ts` did; see git commit `c0fb196`).
+- The app cancels a plugin call after ~30 s; budget long scrapes (the removed `ranobeapp.ts` used a `DISCOVERY_BUDGET_MS` constant; see git commit `c0fb196`).
 - Use basic Cheerio selectors only; the app's HTML engine may differ from desktop.
 - Guard optional host functions (`fetchViaWebview`) with `typeof` checks.
 - `fetchText` returns `''` on error — check before parsing.
