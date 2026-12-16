@@ -101,17 +101,34 @@ const searchHtml =
   searchRow(['<a href="edition.php?id=112">Not An Epub</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=223">1</a>', 'pdf', '<a href="/ads.php?md5=fedcba9876543210fedcba9876543210">m</a>']) +
   '<tr><td>short row</td></tr></table>';
 
-function makeFetch({ ranges = true } = {}) {
+const MD5 = '0123456789abcdef0123456789abcdef';
+
+// mode: 'range' (206 + Content-Range), 'full' (server ignores Range, 200),
+// 'html' (200 interstitial page), 'range-no-header' (206 without Content-Range), 'noget' (ads page without GET link)
+function makeFetch({ mode = 'range' } = {}) {
   const log = [];
+  const hdr = (map) => ({ get: n => map[n.toLowerCase()] || '' });
   const fetchApi = async (url, init = {}) => {
     url = String(url);
-    log.push(url);
+    log.push({ url, range: (init.headers && init.headers.Range) || '' });
     if (url.includes('/index.php?')) {
-      return { ok: true, status: 200, text: async () => searchHtml, headers: { get: () => '' } };
+      return { ok: true, status: 200, text: async () => searchHtml, headers: hdr({}) };
     }
-    if (url.includes('/file.php?id=222')) {
+    if (url.includes('/ads.php?md5=' + MD5)) {
+      const body = mode === 'noget'
+        ? '<html><head><title>Just a captcha</title></head><body>nothing</body></html>'
+        : '<html><head><title>ads</title></head><body><a href="get.php?md5=' + MD5 + '&amp;key=K3Y">GET</a></body></html>';
+      return { ok: true, status: 200, url, text: async () => body, headers: hdr({ 'content-type': 'text/html' }) };
+    }
+    if (url.includes('/get.php?md5=' + MD5 + '&key=K3Y')) {
+      if (mode === 'html') {
+        const body = Buffer.from('<html><title>Please wait</title><body>interstitial</body></html>');
+        return { ok: true, status: 200, url, headers: hdr({ 'content-type': 'text/html' }), arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) };
+      }
       const range = /bytes=(\d+)-(\d+)/.exec((init.headers && init.headers.Range) || '');
-      if (!ranges || !range) return { ok: true, status: 200, headers: { get: () => '' }, arrayBuffer: async () => new ArrayBuffer(0) };
+      if (mode === 'full' || !range) {
+        return { ok: true, status: 200, url, headers: hdr({ 'content-type': 'application/epub+zip' }), arrayBuffer: async () => epub.buffer.slice(epub.byteOffset, epub.byteOffset + epub.byteLength) };
+      }
       const start = Number(range[1]);
       const end = Math.min(Number(range[2]), epub.length - 1);
       const slice = epub.subarray(start, end + 1);
@@ -119,11 +136,11 @@ function makeFetch({ ranges = true } = {}) {
         ok: true,
         status: 206,
         url,
-        headers: { get: n => (n.toLowerCase() === 'content-range' ? `bytes ${start}-${end}/${epub.length}` : '') },
+        headers: hdr(mode === 'range-no-header' ? {} : { 'content-range': `bytes ${start}-${end}/${epub.length}` }),
         arrayBuffer: async () => slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength),
       };
     }
-    return { ok: false, status: 404, text: async () => '', headers: { get: () => '' } };
+    return { ok: false, status: 404, text: async () => '', headers: hdr({}) };
   };
   return { fetchApi, log };
 }
@@ -154,7 +171,7 @@ function load(opts) {
   assert.strictEqual(found.length, 1, 'Only the EPUB row must be listed (pdf and short rows skipped)');
   assert.strictEqual(found[0].name, 'Test Book');
   assert.ok(!('cover' in found[0]) || !found[0].cover, 'cover must be unset (defaultCover removed upstream)');
-  assert.ok(net.log[0].includes('req=test+book') && net.log[0].includes('page=1'), 'Search URL malformed');
+  assert.ok(net.log[0].url.includes('req=test+book') && net.log[0].url.includes('page=1'), 'Search URL malformed');
 
   const novel = await plugin.parseNovel(found[0].path);
   assert.strictEqual(novel.path, found[0].path, 'parseNovel path must equal the argument');
@@ -191,10 +208,40 @@ function load(opts) {
   assert.ok(html2.includes('The Journey'), 'Second chapter (subfolder path) not read');
 }
 
-{
-  const { plugin } = load({ ranges: false });
+async function flow(mode) {
+  const { plugin, net } = load({ mode });
   const [item] = await plugin.searchNovels('test book', 1);
-  await assert.rejects(() => plugin.parseNovel(item.path), /ranged EPUB/, 'Mirror without Range support must give a clear error');
+  const novel = await plugin.parseNovel(item.path);
+  assert.deepStrictEqual(novel.chapters.map(c => c.name), ['Prologue', 'The Journey'], `mode ${mode}: chapters`);
+  const html = await plugin.parseChapter(novel.chapters[0].path);
+  assert.ok(html.includes('Caf\u00e9') && html.includes('quick brown fox'), `mode ${mode}: chapter text`);
+  return net.log;
+}
+
+{
+  const log = await flow('range');
+  assert.ok(log.some(l => l.url.includes('/ads.php?md5=')), 'must go through ads.php, not file.php');
+  assert.ok(!log.some(l => l.url.includes('/file.php')), 'file.php is a details page and must not be requested as the file');
+  assert.ok(log.some(l => l.url.includes('get.php') && l.range.startsWith('bytes=')), 'ranged mode must use Range requests');
+  assert.ok(log.filter(l => l.url.includes('get.php')).length > 3, 'ranged mode should make several small requests');
+}
+{
+  const log = await flow('full'); // server ignores Range -> one full download, then everything from memory
+  assert.strictEqual(log.filter(l => l.url.includes('get.php')).length, 1, 'whole-file fallback must download once');
+}
+{
+  const log = await flow('range-no-header'); // 206 but unreadable Content-Range -> plain full GET
+  assert.strictEqual(log.filter(l => l.url.includes('get.php')).length, 2, 'probe + one full GET');
+}
+{
+  const { plugin } = load({ mode: 'html' });
+  const [item] = await plugin.searchNovels('test book', 1);
+  await assert.rejects(() => plugin.parseNovel(item.path), /something other than an EPUB \(HTTP 200, text\/html.*Please wait/s);
+}
+{
+  const { plugin } = load({ mode: 'noget' });
+  const [item] = await plugin.searchNovels('test book', 1);
+  await assert.rejects(() => plugin.parseNovel(item.path), /no GET link \(Just a captcha\)/);
 }
 
 console.log('libgenEpub smoke test: OK');
