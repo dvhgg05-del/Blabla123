@@ -1,8 +1,8 @@
 # Project System Description — Blabla123
 
-**Version:** 2.2.2
+**Version:** 2.2.3
 **Last updated:** 2026-12-16
-**Reflects repo state:** `main` after v2.2.2 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Reflects repo state:** `main` after v2.2.3 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
 **Companion file:** `docs/projectfullreport.md` (v2.2.1)
 **Repo:** https://github.com/dvhgg05-del/Blabla123
 
@@ -128,7 +128,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | cmellesecondson | `/how-to-survive-as-the-second-son-of-a-mage-family-7/` (fixed single novel) | site-relative post path (via `toPath`) |
 | ~~fenrealmblabla~~ (removed 2.0.0) | `series/<slug>` | `<slug>[/<volume>]/<chapter-slug>~~<id>` (legacy bare-number paths repaired in `resolveUrl`) |
 | gutenberg | `<bookId>` (→ `/ebooks/<id>`) | `<bookId>/<headingIndex>` (single "Full text" chapter: `<bookId>/0` or `<bookId>/txt`) |
-| libgenEpub | `libgenepub/n/` + URL-encoded JSON `{editionId,fileId,md5,title,author,publisher,year,editionUrl}` | `libgenepub/c/` + URL-encoded JSON `{fileId,md5,editionUrl,entryName,chapterNumber}` |
+| libgenEpub | `libgenepub/n/` + URL-encoded JSON `{editionId,fileId,md5,title,author,publisher,year,editionUrl,cover}` | `libgenepub/c/` + URL-encoded JSON `{fileId,md5,editionUrl,entryName,chapterNumber}` |
 | novelpiaglobal | `/novel/<id>` | `/viewer/<episodeNo>` (parsed by `novelIdFromPath` / `episodeIdFromPath`) |
 | openchapter | `/<code>/<slug>` | `reader/<code>#pg<gutenbergId>:<headingIndex\|txt>` (fallback `reader/<code>[?q]`) |
 | ~~ranobeapp~~ (removed 2.0.0) | `/novel/<id>` | `/reader/<volumeId>` (one chapter per volume, EPUB-backed) |
@@ -174,8 +174,9 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | D-17 | libgenEpub reads the EPUB itself (HTTP Range + vendored pako) instead of a site HTML view | LibGen only offers files; this is the exception to D-9. Range requests avoid downloading whole books on a phone. Cost: depends on host `arrayBuffer()` and mirror Range support (KI-014) |
 | D-18 | `smoke-test-libgen.mjs` is chained from `smoke-test-books.mjs` instead of a new `build.yml` step | Keeps `.github/workflows` untouched (project rule: run CI Optimizer before editing workflows; not available in this session). Move to its own step when workflows are next reviewed |
 | D-19 | libgenEpub paths use `libgenepub/n/…` and `libgenepub/c/…` and the decoder searches for the prefix anywhere (also in URL-decoded form) | The app (Tsundoku, QuickJS runtime) returned a stored `libgenepub:` path altered, giving `Invalid source item path` (KI-016); scheme-like prefixes are risky and the exact alteration is unknown, so decoding is tolerant and the error shows the received path |
+| D-21 | libgenEpub asks for `covers=on&showch=on` and parses result rows by content, not column index | Covers are only in the results when LibGen's form options are on (seen on the owner's saved form page). `showch` adds markup that was not seen, so the parser relies on links, the `epub` cell and `md5=` instead of positions (KI-019) |
 | D-20 | libgenEpub downloads through `ads.php` → `get.php` and falls back to a full download | Found from saved MHTML pages: the edition page's download link is `ads.php?md5=`, while `file.php?id=` is a details page. Range support on the final host is unverified, and EPUBs are small, so a full download is an acceptable fallback. Errors are written to be read from a phone screenshot (the app shows the plugin's message, as seen in KI-016/KI-017) |
 
 ## 8. Version this file reflects
 
-System description **v2.2.0** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, libgenEpub 0.3.3, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
+System description **v2.2.0** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, libgenEpub 0.3.4, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)

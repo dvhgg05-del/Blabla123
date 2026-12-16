@@ -97,7 +97,7 @@ const epub = buildZip([
 const searchRow = (cells) => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
 const searchHtml =
   '<table id="tablelibgen"><tr><th>h</th></tr>' +
-  searchRow(['<a href="edition.php?id=111">Test Book</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=222">1</a>', 'EPUB', '<a href="/ads.php?md5=0123456789abcdef0123456789abcdef">m</a>']) +
+  searchRow(['<a href="edition.php?id=111"><img src="/fictioncovers/4694000/0123456789abcdef0123456789abcdef_small.jpg"></a> <a href="edition.php?id=111">Test Book</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=222">1</a>', 'EPUB', '<a href="/ads.php?md5=0123456789abcdef0123456789abcdef">m</a>']) +
   searchRow(['<a href="edition.php?id=112">Not An Epub</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=223">1</a>', 'pdf', '<a href="/ads.php?md5=fedcba9876543210fedcba9876543210">m</a>']) +
   '<tr><td>short row</td></tr></table>';
 
@@ -170,12 +170,15 @@ function load(opts) {
   const found = await plugin.searchNovels('test book', 1);
   assert.strictEqual(found.length, 1, 'Only the EPUB row must be listed (pdf and short rows skipped)');
   assert.strictEqual(found[0].name, 'Test Book');
-  assert.ok(!('cover' in found[0]) || !found[0].cover, 'cover must be unset (defaultCover removed upstream)');
+  assert.strictEqual(found[0].cover, 'https://libgen.li/fictioncovers/4694000/0123456789abcdef0123456789abcdef_small.jpg', 'cover must come from the row image');
+  assert.strictEqual(found[0].name, 'Test Book', 'title must skip the image-only edition link');
   assert.ok(net.log[0].url.includes('req=test+book') && net.log[0].url.includes('page=1'), 'Search URL malformed');
+  assert.ok(net.log[0].url.includes('covers=on') && net.log[0].url.includes('showch=on'), 'Search must ask for covers and chapters');
 
   const novel = await plugin.parseNovel(found[0].path);
   assert.strictEqual(novel.path, found[0].path, 'parseNovel path must equal the argument');
   assert.strictEqual(novel.name, 'Test Book');
+  assert.strictEqual(novel.cover, found[0].cover, 'parseNovel must keep the cover');
   assert.strictEqual(novel.author, 'Jane Doe');
   assert.ok(novel.summary.includes('caf\u00e9'), 'UTF-8 in OPF description was mangled');
   assert.ok(!/all good/.test(novel.summary), 'Stray debug text in summary');

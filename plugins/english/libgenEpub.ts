@@ -373,44 +373,63 @@ async function readEpubStructure(zip) {
   return { opfPath, title, creator, description, publisher, chapters };
 }
 
+function cleanText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+// Rows are read by content (links, extension cell, image) rather than fixed column
+// positions, so turning on "Show Covers" / "Show chapters" cannot shift the fields.
 function parseSearchResults(html) {
   const $ = loadHTML(html);
   const novels = [];
   $('#tablelibgen tr').each((_, row) => {
-    const cells = $(row).find('td');
+    const $row = $(row);
+    const cells = $row.children('td');
     if (cells.length < 9) return;
-    const extension = cells.eq(7).text().trim().toLowerCase();
-    if (extension !== 'epub') return;
-    const editionHref = cells.eq(0).find('a[href*="edition.php?id="]').first().attr('href');
-    const fileHref = cells.eq(6).find('a[href*="file.php?id="]').first().attr('href');
-    const mirrorLinks = cells.eq(8).find('a[href]');
-    let md5 = '';
-    mirrorLinks.each((i, link) => {
-      const href = $(link).attr('href') || '';
-      const match = /[?&]md5=([a-f0-9]{32})/i.exec(href);
-      if (match && !md5) md5 = match[1].toLowerCase();
-    });
+    let isEpub = false;
+    cells.each((i, cell) => { if (cleanText($(cell).text()).toLowerCase() === 'epub') isEpub = true; });
+    if (!isEpub) return;
+
+    const editionLinks = $row.find('a[href*="edition.php?id="]');
+    const editionHref = editionLinks.first().attr('href');
+    const fileHref = $row.find('a[href*="file.php?id="]').first().attr('href');
     if (!editionHref || !fileHref) return;
     const editionIdMatch = /[?&]id=(\d+)/.exec(editionHref);
     const fileIdMatch = /[?&]id=(\d+)/.exec(fileHref);
     if (!editionIdMatch || !fileIdMatch) return;
-    const title = cells.eq(0).find('a[href*="edition.php?id="]').first().text().trim();
-    const author = cells.eq(1).text().trim();
-    const publisher = cells.eq(2).text().trim();
-    const year = cells.eq(3).text().trim();
-    novels.push({
+
+    // with covers on, the first edition link may wrap only the image: take the first one with text
+    let title = '';
+    editionLinks.each((i, link) => { if (!title) title = cleanText($(link).text()); });
+
+    const rowHtml = $row.html() || '';
+    const md5Match = /md5=([a-f0-9]{32})/i.exec(rowHtml) || /([a-f0-9]{32})_(?:small|thumb|\d+)/i.exec(rowHtml);
+    const md5 = md5Match ? md5Match[1].toLowerCase() : '';
+
+    let cover = '';
+    $row.find('img').each((i, img) => {
+      if (cover) return;
+      const src = $(img).attr('data-src') || $(img).attr('data-original') || $(img).attr('src') || '';
+      if (!src || /^data:/i.test(src) || /icon|badge|flag|logo|spinner|blank|placeholder/i.test(src)) return;
+      cover = absoluteSiteUrl(src);
+    });
+
+    const item = {
       name: title || ('LibGen EPUB #' + fileIdMatch[1]),
       path: encodeToken(NOVEL_PREFIX, {
         editionId: editionIdMatch[1],
         fileId: fileIdMatch[1],
-        md5: md5 || '',
+        md5,
         title: title || ('LibGen EPUB #' + fileIdMatch[1]),
-        author,
-        publisher,
-        year,
-        editionUrl: absoluteSiteUrl(editionHref)
+        author: cleanText(cells.eq(1).text()),
+        publisher: cleanText(cells.eq(2).text()),
+        year: cleanText(cells.eq(3).text()),
+        editionUrl: absoluteSiteUrl(editionHref),
+        cover
       })
-    });
+    };
+    if (cover) item.cover = cover;
+    novels.push(item);
   });
   return novels;
 }
@@ -419,7 +438,7 @@ class LibGenEpubPlugin implements Plugin.PluginBase {
   id = 'libgenEpub';
   name = 'LibGen EPUB (filtered)';
   site = SITE;
-  version = '0.3.3';
+  version = '0.3.4';
   icon = 'src/en/libgenEpub/icon.png';
   readerCache: Map<string, Promise<any>> = new Map();
 
@@ -443,7 +462,7 @@ class LibGenEpubPlugin implements Plugin.PluginBase {
       'objects%5B%5D=a', 'objects%5B%5D=p', 'objects%5B%5D=w',
       'topics%5B%5D=l', 'topics%5B%5D=c', 'topics%5B%5D=f',
       'topics%5B%5D=a', 'topics%5B%5D=m', 'topics%5B%5D=r', 'topics%5B%5D=s',
-      'filesuns=all', 'curtab=f', 'page=' + page
+      'covers=on', 'showch=on', 'filesuns=all', 'curtab=f', 'page=' + page
     ].join('&');
     const url = SITE + '/index.php?' + searchParams;
     const response = await fetchApi(url, { headers: { Referer: SITE + '/', Accept: 'text/html' } });
@@ -469,13 +488,15 @@ class LibGenEpubPlugin implements Plugin.PluginBase {
       }),
       chapterNumber: index + 1
     }));
-    return {
+    const result = {
       path: novelPath,
       name: structure.title || record.title || ('LibGen EPUB #' + record.fileId),
       author: structure.creator || record.author || '',
       summary: [structure.description, structure.publisher ? 'Publisher: ' + structure.publisher : '', record.year ? 'Listed year: ' + record.year : '', record.editionUrl ? 'Edition record: ' + record.editionUrl : ''].filter(Boolean).join('\n\n'),
       chapters
     };
+    if (record.cover) result.cover = record.cover;
+    return result;
   }
 
   async parseChapter(chapterPath) {
