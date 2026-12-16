@@ -94,25 +94,34 @@ const epub = buildZip([
 ]);
 
 // ---------------------------------------------------------------- harness
-const searchRow = (cells) => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
-const searchHtml =
-  '<table id="tablelibgen"><tr><th>h</th></tr>' +
-  searchRow(['<a href="edition.php?id=111"><img src="/fictioncovers/4694000/0123456789abcdef0123456789abcdef_small.jpg"></a> <a href="edition.php?id=111">Test Book</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=222">1</a>', 'EPUB', '<a href="/ads.php?md5=0123456789abcdef0123456789abcdef">m</a>']) +
-  searchRow(['<a href="edition.php?id=112">Not An Epub</a>', 'Jane Doe', 'Acme', '2020', 'English', '10', '<a href="file.php?id=223">1</a>', 'pdf', '<a href="/ads.php?md5=fedcba9876543210fedcba9876543210">m</a>']) +
-  '<tr><td>short row</td></tr></table>';
-
 const MD5 = '0123456789abcdef0123456789abcdef';
+const row = (cells) => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+const edLink = (inner) => '<a href="https://libgen.li/edition.php?id=111">' + inner + '</a>';
+const fileCell = (id) => '<nobr><a href="https://libgen.li/file.php?id=' + id + '">1 MB</a></nobr>';
+const mirrors = (md5) => '<a href="https://libgen.li/ads.php?md5=' + md5 + '"><span class="badge">1</span></a>';
+// Layout seen on the real page with "Show Covers" on: an extra cover cell comes first (10 cells).
+// "plain" is the layout with covers off (9 cells).
+function searchHtmlFor(layout) {
+  const covers = layout === 'covers';
+  const make = (ext, id, md5) => {
+    const body = [
+      edLink('Test Book <i></i>') + '<br>' + edLink('<i>isbn 123</i>') + ' <nobr><span class="badge"><a>b</a></span></nobr>',
+      'Jane Doe', 'Acme', '<nobr>2020</nobr>', 'English', '10', fileCell(id), ext, mirrors(md5),
+    ];
+    return row(covers ? [edLink('<img src="https://libgen.li/covers/8269000/' + md5 + '_small.jpg" style="max-height:70px">')].concat(body) : body);
+  };
+  return '<table id="tablelibgen"><tr><th>h</th></tr>' + make('epub', 222, MD5) + make('pdf', 223, 'fedcba9876543210fedcba9876543210') +
+    '<tr><td>short row</td></tr></table>';
+}
 
-// mode: 'range' (206 + Content-Range), 'full' (server ignores Range, 200),
-// 'html' (200 interstitial page), 'range-no-header' (206 without Content-Range), 'noget' (ads page without GET link)
-function makeFetch({ mode = 'range' } = {}) {
+function makeFetch({ mode = 'range', layout = 'covers' } = {}) {
   const log = [];
   const hdr = (map) => ({ get: n => map[n.toLowerCase()] || '' });
   const fetchApi = async (url, init = {}) => {
     url = String(url);
     log.push({ url, range: (init.headers && init.headers.Range) || '' });
     if (url.includes('/index.php?')) {
-      return { ok: true, status: 200, text: async () => searchHtml, headers: hdr({}) };
+      return { ok: true, status: 200, text: async () => searchHtmlFor(layout), headers: hdr({}) };
     }
     if (url.includes('/ads.php?md5=' + MD5)) {
       const body = mode === 'noget'
@@ -170,8 +179,10 @@ function load(opts) {
   const found = await plugin.searchNovels('test book', 1);
   assert.strictEqual(found.length, 1, 'Only the EPUB row must be listed (pdf and short rows skipped)');
   assert.strictEqual(found[0].name, 'Test Book');
-  assert.strictEqual(found[0].cover, 'https://libgen.li/fictioncovers/4694000/0123456789abcdef0123456789abcdef_small.jpg', 'cover must come from the row image');
+  assert.strictEqual(found[0].cover, 'https://libgen.li/covers/8269000/' + MD5 + '_small.jpg', 'cover must come from the cover cell image');
   assert.strictEqual(found[0].name, 'Test Book', 'title must skip the image-only edition link');
+  const rec = JSON.parse(decodeURIComponent(found[0].path.slice('libgenepub/n/'.length)));
+  assert.deepStrictEqual([rec.author, rec.publisher, rec.year, rec.md5, rec.fileId], ['Jane Doe', 'Acme', '2020', MD5, '222'], 'columns must not shift when the cover cell is present');
   assert.ok(net.log[0].url.includes('req=test+book') && net.log[0].url.includes('page=1'), 'Search URL malformed');
   assert.ok(net.log[0].url.includes('covers=on') && net.log[0].url.includes('showch=on'), 'Search must ask for covers and chapters');
 
@@ -221,6 +232,14 @@ async function flow(mode) {
   return net.log;
 }
 
+{
+  // covers off: 9-cell layout, no cover, same fields
+  const { plugin } = load({ layout: 'plain' });
+  const [item] = await plugin.searchNovels('test book', 1);
+  const r = JSON.parse(decodeURIComponent(item.path.slice('libgenepub/n/'.length)));
+  assert.ok(!item.cover, 'no image means no cover');
+  assert.deepStrictEqual([item.name, r.author, r.publisher, r.year], ['Test Book', 'Jane Doe', 'Acme', '2020']);
+}
 {
   const log = await flow('range');
   assert.ok(log.some(l => l.url.includes('/ads.php?md5=')), 'must go through ads.php, not file.php');

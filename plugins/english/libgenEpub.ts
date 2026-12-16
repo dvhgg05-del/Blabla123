@@ -398,9 +398,19 @@ function parseSearchResults(html) {
     const fileIdMatch = /[?&]id=(\d+)/.exec(fileHref);
     if (!editionIdMatch || !fileIdMatch) return;
 
-    // with covers on, the first edition link may wrap only the image: take the first one with text
+    // With covers on LibGen inserts a cover cell before the title cell, shifting every column.
+    // The title cell is the first cell holding an edition link that has text; author, publisher
+    // and year are the three cells after it.
+    let titleIdx = -1;
     let title = '';
-    editionLinks.each((i, link) => { if (!title) title = cleanText($(link).text()); });
+    cells.each((i, cell) => {
+      if (titleIdx >= 0) return;
+      $(cell).find('a[href*="edition.php?id="]').each((j, link) => {
+        const text = cleanText($(link).text());
+        if (text && !title) { title = text; titleIdx = i; }
+      });
+    });
+    if (titleIdx < 0) titleIdx = 0;
 
     const rowHtml = $row.html() || '';
     const md5Match = /md5=([a-f0-9]{32})/i.exec(rowHtml) || /([a-f0-9]{32})_(?:small|thumb|\d+)/i.exec(rowHtml);
@@ -421,9 +431,9 @@ function parseSearchResults(html) {
         fileId: fileIdMatch[1],
         md5,
         title: title || ('LibGen EPUB #' + fileIdMatch[1]),
-        author: cleanText(cells.eq(1).text()),
-        publisher: cleanText(cells.eq(2).text()),
-        year: cleanText(cells.eq(3).text()),
+        author: cleanText(cells.eq(titleIdx + 1).text()),
+        publisher: cleanText(cells.eq(titleIdx + 2).text()),
+        year: cleanText(cells.eq(titleIdx + 3).text()),
         editionUrl: absoluteSiteUrl(editionHref),
         cover
       })
@@ -438,7 +448,7 @@ class LibGenEpubPlugin implements Plugin.PluginBase {
   id = 'libgenEpub';
   name = 'LibGen EPUB (filtered)';
   site = SITE;
-  version = '0.3.4';
+  version = '0.3.5';
   icon = 'src/en/libgenEpub/icon.png';
   readerCache: Map<string, Promise<any>> = new Map();
 

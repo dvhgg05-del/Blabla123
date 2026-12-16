@@ -1,8 +1,8 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.2.3
+**Version:** 2.2.4
 **Last updated:** 2026-12-16
-**Reflects repo state:** `main` after v2.2.3 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Reflects repo state:** `main` after v2.2.4 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
 **Companion file:** `docs/projectsystemdescription.md` (v2.2.1)
 
 ---
@@ -15,7 +15,7 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.2.3** |
+| Current project version | **2.2.4** |
 | Plugins published | 7 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
 | Last commit | 2026-12-16 |
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.2.4 | 2026-12-16 | Patch: libgenEpub 0.3.5 — fixes shifted columns (author/publisher/year) when covers are on: LibGen adds a cover cell at column 0; verified on the owner's real covers-on and covers-off result pages |
 | 2.2.3 | 2026-12-16 | Patch: libgenEpub 0.3.4 — search asks LibGen for covers (`covers=on&showch=on`), covers shown in the list and on the book page, row parsing no longer depends on column positions |
 | 2.2.2 | 2026-12-16 | Patch: libgenEpub 0.3.3 — real download flow (`ads.php` → `get.php`; `file.php` was only a details page, KI-017), whole-file fallback when Range is unusable, detailed error messages |
 | 2.2.1 | 2026-12-16 | Patch: libgenEpub 0.3.2 — fixes `Invalid source item path` when opening a book in the app (KI-016); new path prefixes + tolerant decoder; `editionUrl` slash fix |
@@ -62,9 +63,15 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
 | F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists 2.1.2: `timeout-minutes: 5`. |
 | F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) 2.1.2: `timeout-minutes: 15`. |
-| F-016 | Plugin: LibGen EPUB (`libgenEpub`) — search-only (browse list is empty), reads an EPUB remotely via HTTP Range + vendored inflate, chapters from the EPUB spine/nav titles | Partial | v2.2.0 (2026-12-16; plugin 0.3.0, ported from upload 0.2.0) | v2.2.2 (tested only against stubs and the real saved search page; in-app re-test of 0.3.3 pending, P-013). v2.2.1 (in-app 2026-12-16 on 0.3.0/0.3.1: search works, opening a book failed = KI-016, fixed in 0.3.2, re-test pending). v2.2.0 (CI build green 2026-12-16 incl. `smoke-test-libgen.mjs`; release `v2.2.0` created, `.dist` published by bot `3bd444a`; live site and in-app behaviour NOT yet verified: KI-014, P-013) | — | C-019, C-020, C-009 | Current plugin v0.3.4 (covers from search results). No filters/settings. Download goes `ads.php?md5=` → `get.php?md5=&key=`; ranged reads, else one whole-file download; needs an app build whose `fetchApi` response exposes `arrayBuffer()` (KI-014). `popularNovels` returns `[]` (KI-015) |
+| F-016 | Plugin: LibGen EPUB (`libgenEpub`) — search-only (browse list is empty), reads an EPUB remotely via HTTP Range + vendored inflate, chapters from the EPUB spine/nav titles | Partial | v2.2.0 (2026-12-16; plugin 0.3.0, ported from upload 0.2.0) | v2.2.2 (tested only against stubs and the real saved search page; in-app re-test of 0.3.3 pending, P-013). v2.2.1 (in-app 2026-12-16 on 0.3.0/0.3.1: search works, opening a book failed = KI-016, fixed in 0.3.2, re-test pending). v2.2.0 (CI build green 2026-12-16 incl. `smoke-test-libgen.mjs`; release `v2.2.0` created, `.dist` published by bot `3bd444a`; live site and in-app behaviour NOT yet verified: KI-014, P-013) | — | C-019, C-020, C-009 | Current plugin v0.3.5 (covers from search results). No filters/settings. Download goes `ads.php?md5=` → `get.php?md5=&key=`; ranged reads, else one whole-file download; needs an app build whose `fetchApi` response exposes `arrayBuffer()` (KI-014). `popularNovels` returns `[]` (KI-015) |
 
 ## 4. Changelog
+
+### v2.2.4 — 2026-12-16
+- **Fixed:** with `covers=on` LibGen puts a cover cell first (10 cells instead of 9), so 0.3.4 read the title as author, the author as publisher and the publisher as year. The title cell is now detected (first cell whose edition link has text) and author/publisher/year are the three cells after it.
+- **Changed:** plugin 0.3.4 → 0.3.5; `smoke-test-libgen.mjs` fixtures now use the real 10-cell covers layout plus the 9-cell plain layout and assert the fields do not shift. Cover URLs confirmed to be absolute (`https://libgen.li/covers/<dir>/<md5>_small.jpg` or `/fictioncovers/...`).
+- **Verified:** compiled plugin run on both real saved pages (`Library_Genesis (3)` covers on: 2 EPUB results with covers and correct fields; earlier results page covers off: 5 results).
+- **Added / Removed:** none.
 
 ### v2.2.3 — 2026-12-16
 - **Added:** covers. Search URL now sends `covers=on&showch=on` (the two options the owner switched on in LibGen's search form, seen in saved page `Library_Genesis (2)`); the first usable `<img>` of a result row becomes `cover` (also kept in the novel path and returned by `parseNovel`). Without an image the cover stays unset.
@@ -184,7 +191,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | KI-016 | ✅ **Fixed in 2.2.1 (re-test in app pending)** — opening a search result threw `QuickJsException: Error: Invalid source item path.`; the app returned a stored path that no longer started with `libgenepub:` | Book page showed 0 chapters, unknown author | Tolerant decoder + non-scheme prefixes; root cause of the app's path change not identified (see P-013) |
 | KI-017 | ✅ **Fixed in 2.2.2 (in-app re-test pending)** — `file.php?id=` is a details page, not the file, so the Range probe got HTML: `LibGen did not provide a ranged EPUB response for this file` | Every book failed to open | Download now via `ads.php?md5=` → `get.php`; found from the owner's saved MHTML pages (edition page lists `ads.php?md5=` as the Libgen download link). The `ads.php` GET-link format could not be fetched from this sandbox (network allowlist), so the parser is generic (`a[href*=get.php]`) with diagnostics |
 | KI-018 | Search against libgen.li sometimes times out (`SocketTimeoutException` in the app log, 16:18:03) and a page-2 search was cancelled | Occasional failed/slow search | Open; site-side slowness, no change made |
-| KI-019 | Cover extraction and the `showch` ("Show chapters") markup are untested against a real covers-on results page; only the form options were seen, not the result rows | Covers may be missing, or rows skipped, if LibGen's markup differs from the assumptions | Open; see P-014 |
+| KI-019 | ✅ **Fixed in 2.2.4** — cover extraction and `showch` markup were untested; the real covers-on page showed an extra cover cell at column 0 that shifted author/publisher/year | Wrong author/publisher/year in the book summary and path | Title-cell detection (see 2.2.4). Cover display in the app list still to be seen (P-013) |
 
 ## 7. Pending tasks
 
@@ -203,7 +210,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | P-011 | ✅ Done 2.1.2 — add timeouts to all workflows and a `concurrency` group to `build.yml` | Medium | KI-012, F-010, F-014, F-015 |
 | P-012 | Optional: pin `actions/checkout` and `actions/setup-node` to commit SHAs instead of `@v4` | Low | KI-012 |
 | P-013 | Verify libgenEpub for real: install in the app, search, open a book, read a chapter; note KI-014 outcome and update F-016 (run `live-check.yml` for `libgenEpub` too; expect popularNovels FAIL, KI-015) | Medium | F-016, KI-014, KI-015 |
-| P-014 | Save a LibGen search-results page made with Show Covers + Show chapters on (browser "Save as" MHTML) so the cover selector and row parsing can be checked against real markup (KI-019) | Medium | F-016, KI-019 |
+| P-014 | ✅ Done 2026-12-16 (v2.2.4) — real covers-on results page received and checked (KI-019). Still missing: a saved `ads.php?md5=…` page (the "Libgen" button's target) to confirm the GET link format (KI-017) | Medium | F-016, KI-017, KI-019 |
 
 ## 8. Modules
 
@@ -212,7 +219,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | cmellesecondson | `plugins/english/cmellesecondson.ts` (589 lines) | Single-novel source for a WordPress blog translation |
 | ~~fenrealmblabla~~ **(REMOVED in 2.0.0)** | `plugins/english/fenrealmblabla.ts` (1447) — deleted | Fenrir Realm JSON API source with encrypted-chapter support |
 | gutenberg | `plugins/english/gutenberg.ts` (618) | Project Gutenberg catalogue and online-HTML reader |
-| libgenEpub | `plugins/english/libgenEpub.ts` (570) | LibGen search + remote EPUB reader (HTTP Range, vendored inflate) |
+| libgenEpub | `plugins/english/libgenEpub.ts` (580) | LibGen search + remote EPUB reader (HTTP Range, vendored inflate) |
 | novelpiaglobal | `plugins/english/novelpiaglobal.ts` (1086) | Novelpia Global rankings/listings/tags/episodes |
 | openchapter | `plugins/english/openchapter.ts` (711) | OpenChapter public-domain books via Gutenberg editions |
 | ~~ranobeapp~~ **(REMOVED in 2.0.0)** | `plugins/english/ranobeapp.ts` (1232) — deleted | Ranobe library with EPUB-backed volumes (cookie required) |
