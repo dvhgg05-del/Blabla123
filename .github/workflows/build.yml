@@ -12,10 +12,17 @@ on:
 permissions:
   contents: write
 
+# One build at a time: the last step pushes a bot commit to main, so queue
+# runs instead of cancelling them (a cancelled run could stop mid-commit).
+concurrency:
+  group: build
+  cancel-in-progress: false
+
 jobs:
   build:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10  # measured: median 47 s, max 70 s over 16 green runs
     steps:
       - name: Checkout custom repository
         uses: actions/checkout@v4

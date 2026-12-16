@@ -20,6 +20,7 @@ permissions:
 jobs:
   live-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # measured: ~80 s; slack for slow third-party sites
     steps:
       - name: Checkout custom repository
         uses: actions/checkout@v4

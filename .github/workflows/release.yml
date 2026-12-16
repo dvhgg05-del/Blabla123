@@ -23,6 +23,7 @@ jobs:
   release:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 5  # measured: ~11 s
     steps:
       - name: Checkout latest main
         uses: actions/checkout@v4

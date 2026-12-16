@@ -1,9 +1,9 @@
 # Project System Description — Blabla123
 
-**Version:** 2.1.1
-**Last updated:** 2026-12-13
-**Reflects repo state:** `main` after v2.1.1 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectfullreport.md` (v2.1.1)
+**Version:** 2.1.2
+**Last updated:** 2026-12-16
+**Reflects repo state:** `main` after v2.1.2 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectfullreport.md` (v2.1.2)
 **Repo:** https://github.com/dvhgg05-del/Blabla123
 
 ---
@@ -77,15 +77,15 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | C-007 | `standardebooks.ts` | Standard Ebooks catalogue (sort + subject filters); chapters from text TOC or single-page edition; endnote tidy | standardebooks.org HTML → novels/chapters | C-009, `@libs/pluginError` | F-008 |
 | C-008 | `toastytranslations.ts` | Toasty Translations (WordPress.com): catalogue parse, per-novel TOC, optional unlinked-post feed | site HTML → novels/chapters | C-009, `@libs/storage` | F-009 |
 | C-009 | Icons (`public/static/src/en/*`) | Plugin artwork | PNG → `.dist/static/...` | C-011 | F-001…F-009 |
-| C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests (Novelpia/CMelle + ebooks), bot commit | push to `main` (ignores `.dist/**`, `docs/**`, `whole structure and format/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
+| C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests (Novelpia/CMelle + ebooks), bot commit; one run at a time (`concurrency` group `build`), 10-min timeout | push to `main` (ignores `.dist/**`, `docs/**`, `whole structure and format/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
 | C-011 | `scripts/rewrite-manifest.mjs` | Filters upstream manifest to this repo's ids, copies built JS + icons, rewrites `url`/`iconUrl` (`?v=<version>`) | `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF` → `.dist/` | C-016 | F-010, F-011 |
 | C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia and CMelle bundles with stubbed `fetch` to catch ES5-compile bugs, incl. the Novelpia anonymous-`USERKEY` chapter regression | `.dist/plugins/english/{novelpiaglobal,cmellesecondson}.js` → pass/fail | C-004, C-001 | F-012 |
 | C-013 | `scripts/smoke-test-books.mjs` + `scripts/fixtures/` | Real-page tests for the three ebook plugins | fixtures + bundles → pass/fail | C-003, C-005, C-007 | F-012 |
 | C-014 | `.dist/` (generated) | Published artifact set consumed by the app | — | C-010 | F-010 |
 | C-015 | `docs/` + `whole structure and format/` | Project memory and upstream-format reference | — | — | F-013 |
 | C-016 | Upstream build env (external) | `npm ci`, `build:compile`, `build:manifest`, supplies `@libs/*` and `cheerio` | upstream `master` | GitHub | F-010 |
-| C-017 | `.github/workflows/live-check.yml` | Manual live-site check (upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary and as job annotations (readable via the API) | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
-| C-018 | `.github/workflows/release.yml` | Creates tag `vX.Y.Z` + GitHub Release (notes from report changelog, attaches `.dist/plugins*.json`) when the project version is new | `docs/projectfullreport.md` version → release | C-010, C-014 | F-014 |
+| C-017 | `.github/workflows/live-check.yml` | Manual live-site check (15-min timeout; upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary and as job annotations (readable via the API) | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
+| C-018 | `.github/workflows/release.yml` | Creates tag `vX.Y.Z` + GitHub Release (5-min timeout; notes from report changelog, attaches `.dist/plugins*.json`) when the project version is new | `docs/projectfullreport.md` version → release | C-010, C-014 | F-014 |
 
 ## 5. Data flow — how the system works
 
@@ -163,7 +163,8 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | D-13 | Live check is manual, not part of the build | Third-party sites fail or block runners at random; INCONCLUSIVE results must not block publishing |
 | D-14 | Omit `cover` when a site has none (no `defaultCover`) | Upstream removed the helper; the app shows its own placeholder |
 | D-15 | Novelpia chapter requests forward the `USERKEY` cookie issued by the viewer page (user's own `userKey` setting wins) | The chapter ticket is bound to that cookie; without it the content API answers HTTP 400 (found via live check, 2.2.2). Runtimes without a shared cookie jar (Node, some app builds) need it sent explicitly |
+| D-16 | `timeout-minutes` on every workflow job; `build.yml` runs serialized (`concurrency: build`, `cancel-in-progress: false`) | A hung step must not burn the 360-min default; the build ends with a bot push to `main`, so overlapping runs could race and cancelling mid-commit is unsafe. Timeouts set ~10× the measured median (build 10, live-check 15, release 5 min) |
 
 ## 8. Version this file reflects
 
-System description **v2.1.1** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
+System description **v2.1.2** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)

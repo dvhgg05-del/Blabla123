@@ -1,9 +1,9 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.1.1
-**Last updated:** 2026-12-13
-**Reflects repo state:** `main` after v2.1.1 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectsystemdescription.md` (v2.1.1)
+**Version:** 2.1.2
+**Last updated:** 2026-12-16
+**Reflects repo state:** `main` after v2.1.2 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectsystemdescription.md` (v2.1.2)
 
 ---
 
@@ -15,10 +15,10 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.1.1** |
+| Current project version | **2.1.2** |
 | Plugins published | 6 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
-| Last commit | 2026-12-11 |
+| Last commit | 2026-12-16 |
 
 **Versioning policy**
 - *Project version* (this file): MAJOR = breaking change (manifest URL/layout change, plugin id rename/removal); MINOR = new plugin or new feature set; PATCH = fixes / doc-only batches.
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.1.2 | 2026-12-16 | Patch (CI only, no plugin changes): `timeout-minutes` on all 3 workflows (build 10, live-check 15, release 5), `concurrency` group `build` on `build.yml`; found by CI Optimizer review (KI-012) |
 | 2.1.1 | 2026-12-13 | Patch: first live-site check run; found and fixed Novelpia chapter reading (HTTP 400, missing anonymous `USERKEY` cookie) → novelpiaglobal 2.2.2 + regression test; live-check workflow now reports via annotations; temporary diagnostics workflow added and removed |
 | 2.1.0 | 2026-12-13 | Fix batch: known issues KI-001…KI-008 addressed. `defaultCover` removed from 3 plugins (cmellesecondson 1.2.3, novelpiaglobal 2.2.1, toastytranslations 1.2.1); CI pins upstream, ignores doc-only pushes, runs the ebook smoke test; new `live-check.yml` and `release.yml` workflows; placeholder files and stale branch deleted. Published set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1 |
 | 2.0.0 | 2026-12-13 | **Removed** `fenrealmblabla` and `ranobeapp` plugins (sources, icons, Fenrir smoke test, CI step). Published set: cmellesecondson 1.2.2, gutenberg 1.3.1, novelpiaglobal 1.7.0, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.0 |
@@ -51,14 +52,20 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | F-007 | Plugin: Ranobe (`ranobeapp`) — needs Cookie setting; volume text from EPUB; optional illustrations | **Removed** | plugin 1.0.0 (2026-10-13) | v1.0.0 (build only) | 2.0.0 | C-006, C-009 | Last working plugin v1.2.0. Restore: see R-004 |
 | F-008 | Plugin: Standard Ebooks (`standardebooks`) — sort/subject filters, TOC or single-page chapters, endnote tidy | Working | plugin 1.0.0 (2026-12-09) | v2.1.1 (live check 2026-12-13: 4/4 PASS; smoke test in CI) | — | C-007, C-013, C-009 | Current plugin v2.1.1 |
 | F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v2.1.1 (live check 2026-12-13: 4/4 PASS) | — | C-008, C-009 | Current plugin v1.2.1 (2.1.0: `defaultCover` removed); no automated test (P-009) |
-| F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v2.0.0 (run green 2026-12-13) | — | C-010, C-011, C-014, C-016 | Workflow "Build plugins"; since 2.1.0 upstream is pinned to `a01cc12…` and `docs/**` pushes are ignored (KI-003 fixed) |
+| F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v2.0.0 (run green 2026-12-13) | — | C-010, C-011, C-014, C-016 | Workflow "Build plugins"; since 2.1.0 upstream is pinned to `a01cc12…` and `docs/**` pushes are ignored (KI-003 fixed) 2.1.2: `timeout-minutes: 10` and `concurrency` group `build` (queued, never cancelled). |
 | F-011 | Manifest rewrite with icon cache-busting (`?v=<version>`) | Working | 2026-12-11 (`e19bba7`) | v1.0.0 | — | C-011 | Publishes only ids found in `plugins/english/*.ts` |
 | F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | Only toastytranslations has no test (P-009). 2.1.1 adds a Novelpia chapter regression test (anonymous `USERKEY` forwarded). Local run 2026-12-13: all pass |
 | F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
-| F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists |
-| F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) |
+| F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists 2.1.2: `timeout-minutes: 5`. |
+| F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) 2.1.2: `timeout-minutes: 15`. |
 
 ## 4. Changelog
+
+### v2.1.2 — 2026-12-16
+- **Added:** `timeout-minutes` on `build.yml` (10), `live-check.yml` (15), `release.yml` (5); `concurrency` group `build` (`cancel-in-progress: false`) on `build.yml`.
+- **Changed:** workflows only; no plugin, script or `.dist` source changes. Timeouts set from measured run times (build median 47 s / max 70 s over 16 green runs; live-check ~80 s; release ~11 s).
+- **Fixed:** KI-012.
+- **Removed:** nothing.
 
 ### v2.1.1 — 2026-12-13
 - **Added:** regression test in `scripts/smoke-test.mjs` (Novelpia `parseChapter` must forward the viewer page's anonymous `USERKEY`; fails on 2.2.1, passes on 2.2.2).
@@ -141,6 +148,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | KI-009 | ✅ **Addressed in 2.1.1** — live-site behaviour of the 6 plugins was unverified at baseline | `live-check.yml` ran 2026-12-13: cmellesecondson, gutenberg, standardebooks, toastytranslations 4/4 PASS; novelpiaglobal 3/4 on 2.2.1 (KI-010) → 4/4 after the 2.2.2 fix; openchapter INCONCLUSIVE (KI-011) | P-008 |
 | KI-010 | ✅ **Fixed in 2.1.1** — Novelpia chapter reading failed (HTTP 400) when no own session is configured | Readers could not open chapters unless the app happened to attach the cookie | Root cause and fix in §4 v2.1.1. Verified live 2026-12-13: parseChapter PASS (2415 chars) |
 | KI-011 | openchapter live check is INCONCLUSIVE | Not a plugin fault: upstream's checker (Node HEAD request, custom UA) cannot connect, while `curl` with a normal UA gets HTTP 200 (57 KB page) from the same runner | Plugin logic is covered by the real-page smoke test (in CI). A true live check would need a different client; low priority |
+| KI-012 | ✅ **Fixed in 2.1.2** — workflows had no `timeout-minutes` (hung step = 360 min default) and `build.yml` had no `concurrency` group (two overlapping builds could race on the bot `git push` to `main`) | Wasted runner minutes; possible failed or lost `.dist` commit | Found by CI Optimizer `ci_check.py` + manual review. Actions stay pinned by tag (`@v4`), allowed by the checker; SHA-pinning is optional (P-012) |
 
 ## 7. Pending tasks
 
@@ -156,6 +164,8 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | P-008 | ✅ Done 2.1.1 — run `live-check.yml` for each plugin and record results in §3 "Last verified in" | Medium | KI-009, F-015 |
 | P-010 | ✅ Done 2.1.1 — re-run `live-check.yml` for `novelpiaglobal` after 2.2.2 and record the result in §3 (F-005): 4/4 PASS | High | KI-010 |
 | P-009 | Add a smoke test for toastytranslations (needs a saved real page; sandbox cannot fetch sites) | Low | F-012 |
+| P-011 | ✅ Done 2.1.2 — add timeouts to all workflows and a `concurrency` group to `build.yml` | Medium | KI-012, F-010, F-014, F-015 |
+| P-012 | Optional: pin `actions/checkout` and `actions/setup-node` to commit SHAs instead of `@v4` | Low | KI-012 |
 
 ## 8. Modules
 
