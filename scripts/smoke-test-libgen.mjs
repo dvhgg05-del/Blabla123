@@ -169,6 +169,17 @@ function load(opts) {
     'Chapter titles must come from the nav document (non-linear nav item skipped)',
   );
 
+  // The app may return stored paths altered: leading '/', site prefix, URL-decoded once.
+  for (const variant of [p => '/' + p, p => 'https://libgen.li/' + p, p => decodeURIComponent(p)]) {
+    const again = await plugin.parseNovel(variant(found[0].path));
+    assert.strictEqual(again.chapters.length, 2, 'parseNovel must accept an altered path');
+    const ch = await plugin.parseChapter(variant(novel.chapters[0].path));
+    assert.ok(ch.includes('quick brown fox'), 'parseChapter must accept an altered path');
+  }
+  await assert.rejects(() => plugin.parseNovel('/something/else'), /Invalid source item path \(got: \/something\/else\)/);
+  assert.ok(!/^https?:\/\/libgen\.liedition/.test(JSON.parse(decodeURIComponent(found[0].path.slice('libgenepub/n/'.length))).editionUrl), 'editionUrl lost its slash');
+  assert.strictEqual(JSON.parse(decodeURIComponent(found[0].path.slice('libgenepub/n/'.length))).editionUrl, 'https://libgen.li/edition.php?id=111');
+
   const html = await plugin.parseChapter(novel.chapters[0].path);
   assert.ok(html.startsWith('<div class="libgen-epub-chapter">'));
   assert.ok(html.includes('Caf\u00e9'), 'UTF-8 in chapter was mangled (inflate / decode)');

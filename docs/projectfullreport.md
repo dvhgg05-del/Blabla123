@@ -1,9 +1,9 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.2.0
+**Version:** 2.2.1
 **Last updated:** 2026-12-16
-**Reflects repo state:** `main` after v2.2.0 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectsystemdescription.md` (v2.2.0)
+**Reflects repo state:** `main` after v2.2.1 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectsystemdescription.md` (v2.2.1)
 
 ---
 
@@ -15,7 +15,7 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.2.0** |
+| Current project version | **2.2.1** |
 | Plugins published | 7 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
 | Last commit | 2026-12-16 |
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.2.1 | 2026-12-16 | Patch: libgenEpub 0.3.2 — fixes `Invalid source item path` when opening a book in the app (KI-016); new path prefixes + tolerant decoder; `editionUrl` slash fix |
 | 2.2.0 | 2026-12-16 | Minor: new plugin `libgenEpub` 0.3.0 (F-016) imported from the owner's upload `libgen_epub_.zip` (v0.2.0, which did not parse) and fixed (KI-013); new smoke test `smoke-test-libgen.mjs`; published set now 7 plugins |
 | 2.1.2 | 2026-12-16 | Patch (CI only, no plugin changes): `timeout-minutes` on all 3 workflows (build 10, live-check 15, release 5), `concurrency` group `build` on `build.yml`; found by CI Optimizer review (KI-012) |
 | 2.1.1 | 2026-12-13 | Patch: first live-site check run; found and fixed Novelpia chapter reading (HTTP 400, missing anonymous `USERKEY` cookie) → novelpiaglobal 2.2.2 + regression test; live-check workflow now reports via annotations; temporary diagnostics workflow added and removed |
@@ -59,9 +60,14 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
 | F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists 2.1.2: `timeout-minutes: 5`. |
 | F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) 2.1.2: `timeout-minutes: 15`. |
-| F-016 | Plugin: LibGen EPUB (`libgenEpub`) — search-only (browse list is empty), reads an EPUB remotely via HTTP Range + vendored inflate, chapters from the EPUB spine/nav titles | Partial | v2.2.0 (2026-12-16; plugin 0.3.0, ported from upload 0.2.0) | v2.2.0 (CI build green 2026-12-16 incl. `smoke-test-libgen.mjs`; release `v2.2.0` created, `.dist` published by bot `3bd444a`; live site and in-app behaviour NOT yet verified: KI-014, P-013) | — | C-019, C-020, C-009 | Current plugin v0.3.0. No filters/settings. Needs a mirror that answers `Range` with 206 and an app build whose `fetchApi` response exposes `arrayBuffer()` (KI-014). `popularNovels` returns `[]` (KI-015) |
+| F-016 | Plugin: LibGen EPUB (`libgenEpub`) — search-only (browse list is empty), reads an EPUB remotely via HTTP Range + vendored inflate, chapters from the EPUB spine/nav titles | Partial | v2.2.0 (2026-12-16; plugin 0.3.0, ported from upload 0.2.0) | v2.2.1 (in-app 2026-12-16 on 0.3.0/0.3.1: search works, opening a book failed = KI-016, fixed in 0.3.2, re-test pending). v2.2.0 (CI build green 2026-12-16 incl. `smoke-test-libgen.mjs`; release `v2.2.0` created, `.dist` published by bot `3bd444a`; live site and in-app behaviour NOT yet verified: KI-014, P-013) | — | C-019, C-020, C-009 | Current plugin v0.3.2. No filters/settings. Needs a mirror that answers `Range` with 206 and an app build whose `fetchApi` response exposes `arrayBuffer()` (KI-014). `popularNovels` returns `[]` (KI-015) |
 
 ## 4. Changelog
+
+### v2.2.1 — 2026-12-16
+- **Fixed:** KI-016 — in the app (Tsundoku, QuickJS) opening a search result threw `Invalid source item path`. `decodeToken` now finds the prefix anywhere in the returned path (leading `/`, site prefix, once URL-decoded) and accepts encoded or raw JSON; error text now shows the received path. Path prefixes changed from scheme-like `libgenepub:` / `libgenepub-chapter:` to `libgenepub/n/` / `libgenepub/c/`. `editionUrl` is built with a slash (`https://libgen.li/edition.php?id=…`; before it could be `https://libgen.liedition.php…`).
+- **Changed:** plugin 0.3.0 → 0.3.2 (the owner had published 0.3.1 as a version-only bump without a fix; 0.3.2 makes the app see an update). `smoke-test-libgen.mjs` now also opens novel/chapter with altered paths.
+- **Added / Removed:** none.
 
 ### v2.2.0 — 2026-12-16
 - **Added:** plugin `libgenEpub` 0.3.0 (`plugins/english/libgenEpub.ts`, icon `public/static/src/en/libgenEpub/icon.png` resized 128→96 px); `scripts/smoke-test-libgen.mjs` (run via an `import` at the end of `smoke-test-books.mjs`, so `build.yml` is unchanged).
@@ -159,8 +165,9 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | KI-011 | openchapter live check is INCONCLUSIVE | Not a plugin fault: upstream's checker (Node HEAD request, custom UA) cannot connect, while `curl` with a normal UA gets HTTP 200 (57 KB page) from the same runner | Plugin logic is covered by the real-page smoke test (in CI). A true live check would need a different client; low priority |
 | KI-012 | ✅ **Fixed in 2.1.2** — workflows had no `timeout-minutes` (hung step = 360 min default) and `build.yml` had no `concurrency` group (two overlapping builds could race on the bot `git push` to `main`) | Wasted runner minutes; possible failed or lost `.dist` commit | Found by CI Optimizer `ci_check.py` + manual review. Actions stay pinned by tag (`@v4`), allowed by the checker; SHA-pinning is optional (P-012) |
 | KI-013 | ✅ **Fixed in 2.2.0** — uploaded `libgenEpub.js` 0.2.0 was broken: leftover duplicated tail after `module.exports` (SyntaxError), `parseNovel` returned undefined `chapter` instead of `chapters`, `TextDsecoder` typo (TextDecoder never used), stray text `status check, all good I guess.` in the summary, `@libs/defaultCover` import (KI-002), `for…of` over `Map.entries()` (empty after ES5 compile, so chapter titles fell back to file names), 128×128 icon | Plugin could not load / read | Fixed during import; covered by `smoke-test-libgen.mjs` |
-| KI-014 | libgenEpub depends on host behaviour that is only verified against stubs: `fetchApi` response must expose `arrayBuffer()`, `Range` must give 206 + readable `Content-Range`, `file.php?id=` must serve the EPUB without an interstitial/anti-bot page | Plugin may fail in the app or for some files with a clear error message | Open; see P-013 |
+| KI-014 | libgenEpub depends on host behaviour that is only verified against stubs (in-app 2026-12-16: search works; the rest untested until KI-016 fix is installed): `fetchApi` response must expose `arrayBuffer()`, `Range` must give 206 + readable `Content-Range`, `file.php?id=` must serve the EPUB without an interstitial/anti-bot page | Plugin may fail in the app or for some files with a clear error message | Open; see P-013 |
 | KI-015 | libgenEpub `popularNovels` always returns `[]` (search only) | Empty browse screen; upstream `live-check` will report FAIL for popularNovels | By design of the import; not changed in 2.2.0 |
+| KI-016 | ✅ **Fixed in 2.2.1 (re-test in app pending)** — opening a search result threw `QuickJsException: Error: Invalid source item path.`; the app returned a stored path that no longer started with `libgenepub:` | Book page showed 0 chapters, unknown author | Tolerant decoder + non-scheme prefixes; root cause of the app's path change not identified (see P-013) |
 
 ## 7. Pending tasks
 
@@ -187,7 +194,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | cmellesecondson | `plugins/english/cmellesecondson.ts` (589 lines) | Single-novel source for a WordPress blog translation |
 | ~~fenrealmblabla~~ **(REMOVED in 2.0.0)** | `plugins/english/fenrealmblabla.ts` (1447) — deleted | Fenrir Realm JSON API source with encrypted-chapter support |
 | gutenberg | `plugins/english/gutenberg.ts` (618) | Project Gutenberg catalogue and online-HTML reader |
-| libgenEpub | `plugins/english/libgenEpub.ts` (448) | LibGen search + remote EPUB reader (HTTP Range, vendored inflate) |
+| libgenEpub | `plugins/english/libgenEpub.ts` (476) | LibGen search + remote EPUB reader (HTTP Range, vendored inflate) |
 | novelpiaglobal | `plugins/english/novelpiaglobal.ts` (1086) | Novelpia Global rankings/listings/tags/episodes |
 | openchapter | `plugins/english/openchapter.ts` (711) | OpenChapter public-domain books via Gutenberg editions |
 | ~~ranobeapp~~ **(REMOVED in 2.0.0)** | `plugins/english/ranobeapp.ts` (1232) — deleted | Ranobe library with EPUB-backed volumes (cookie required) |
