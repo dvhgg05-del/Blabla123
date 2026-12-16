@@ -199,3 +199,6 @@ const seRoutes = extra => url => {
 }
 
 console.log('books smoke test: OK');
+
+// libgenEpub (v2.2.0): own file, chained here so build.yml needs no extra step
+await import('./smoke-test-libgen.mjs');

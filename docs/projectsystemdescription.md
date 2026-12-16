@@ -1,9 +1,9 @@
 # Project System Description — Blabla123
 
-**Version:** 2.1.2
+**Version:** 2.2.0
 **Last updated:** 2026-12-16
-**Reflects repo state:** `main` after v2.1.2 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectfullreport.md` (v2.1.2)
+**Reflects repo state:** `main` after v2.2.0 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectfullreport.md` (v2.2.0)
 **Repo:** https://github.com/dvhgg05-del/Blabla123
 
 ---
@@ -36,12 +36,13 @@ Manifest URL to add in the app: `https://raw.githubusercontent.com/dvhgg05-del/B
 | CI | GitHub Actions, `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-node@v4` |
 | Hosting | GitHub raw content (`.dist/` committed on `main`) |
 | Repo-local runtime deps | **None** (no `package.json`; cheerio is taken from the upstream checkout during CI) |
+| Vendored code | `pako` (inflate only, minified) embedded in `plugins/english/libgenEpub.ts`: the plugin host has no zlib, and EPUB entries are deflate-compressed |
 
 ## 3. Folder / file tree
 
 | Path | Purpose |
 |---|---|
-| `plugins/english/*.ts` | The 6 plugin sources (file name = plugin id). `fenrealmblabla.ts` and `ranobeapp.ts` were removed in 2.0.0 |
+| `plugins/english/*.ts` | The 7 plugin sources (file name = plugin id). `fenrealmblabla.ts` and `ranobeapp.ts` were removed in 2.0.0 |
 | ~~`plugins/english/no.txt`~~ | Removed in 2.1.0 (empty placeholder) |
 | `public/static/src/en/<id>/icon.png` | Plugin icon sources (96x96); copied into `.dist` by CI |
 | ~~`public/static/src/en/*/{j,icn,f,G}.txt`~~ | Removed in 2.0.0 / 2.1.0 (empty placeholders) |
@@ -49,6 +50,7 @@ Manifest URL to add in the app: `https://raw.githubusercontent.com/dvhgg05-del/B
 | `scripts/smoke-test.mjs` | Stub-fetch test of compiled `novelpiaglobal.js` and `cmellesecondson.js` |
 | ~~`scripts/smoke-test-fenrealmblabla.mjs`~~ | **Removed in 2.0.0** with the Fenrir plugin |
 | `scripts/smoke-test-books.mjs` | Real-page fixture test of gutenberg / openchapter / standardebooks bundles (run by CI since 2.1.0) |
+| `scripts/smoke-test-libgen.mjs` | Stub-fetch test of compiled `libgenEpub.js` with an EPUB built in memory and served with HTTP Range semantics; imported at the end of `smoke-test-books.mjs` so CI runs it without a workflow change (added 2.2.0) |
 | `scripts/fixtures/*.html` | Saved real pages used by the books smoke test |
 | ~~`scripts/G.txt`~~ | Removed in 2.1.0 |
 | `.github/workflows/build.yml` | "Build plugins": build, publish, smoke tests, bot commit of `.dist` |
@@ -76,7 +78,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | C-006 | ~~`ranobeapp.ts`~~ **(REMOVED in 2.0.0)** | Ranobe (staging) library; needs user Cookie; reads a volume by downloading its EPUB and extracting text (optional illustrations) | site HTML + EPUB → novels/volume-chapters | C-009, `@libs/storage`, `@libs/defaultCover` | F-007 (removed) |
 | C-007 | `standardebooks.ts` | Standard Ebooks catalogue (sort + subject filters); chapters from text TOC or single-page edition; endnote tidy | standardebooks.org HTML → novels/chapters | C-009, `@libs/pluginError` | F-008 |
 | C-008 | `toastytranslations.ts` | Toasty Translations (WordPress.com): catalogue parse, per-novel TOC, optional unlinked-post feed | site HTML → novels/chapters | C-009, `@libs/storage` | F-009 |
-| C-009 | Icons (`public/static/src/en/*`) | Plugin artwork | PNG → `.dist/static/...` | C-011 | F-001…F-009 |
+| C-009 | Icons (`public/static/src/en/*`) | Plugin artwork | PNG → `.dist/static/...` | C-011 | F-001…F-009, F-016 |
 | C-010 | `.github/workflows/build.yml` | Orchestrates build, publish, smoke tests (Novelpia/CMelle + ebooks), bot commit; one run at a time (`concurrency` group `build`), 10-min timeout | push to `main` (ignores `.dist/**`, `docs/**`, `whole structure and format/**`) / manual → `.dist` commit | C-011, C-012, C-013, C-016 | F-010 |
 | C-011 | `scripts/rewrite-manifest.mjs` | Filters upstream manifest to this repo's ids, copies built JS + icons, rewrites `url`/`iconUrl` (`?v=<version>`) | `BASE_MANIFEST`, `BASE_DIST`, `GITHUB_REPOSITORY`, `PUBLISH_REF` → `.dist/` | C-016 | F-010, F-011 |
 | C-012 | `scripts/smoke-test.mjs` (+ `smoke-test-fenrealmblabla.mjs`, removed in 2.0.0) | Runs compiled Novelpia and CMelle bundles with stubbed `fetch` to catch ES5-compile bugs, incl. the Novelpia anonymous-`USERKEY` chapter regression | `.dist/plugins/english/{novelpiaglobal,cmellesecondson}.js` → pass/fail | C-004, C-001 | F-012 |
@@ -85,6 +87,8 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | C-015 | `docs/` + `whole structure and format/` | Project memory and upstream-format reference | — | — | F-013 |
 | C-016 | Upstream build env (external) | `npm ci`, `build:compile`, `build:manifest`, supplies `@libs/*` and `cheerio` | upstream `master` | GitHub | F-010 |
 | C-017 | `.github/workflows/live-check.yml` | Manual live-site check (15-min timeout; upstream `live-check-plugin.js`): popularNovels, search, parseNovel, parseChapter per plugin; result in run summary and as job annotations (readable via the API) | input `plugins` (ids, empty = all) → PASS/FAIL/INCONCLUSIVE | C-016 | F-015 |
+| C-019 | `libgenEpub.ts` | LibGen (`libgen.li`) search parser (EPUB rows only) + remote EPUB reader: finds the ZIP directory with `Range` requests, inflates single entries (vendored pako), reads title/author/summary from the OPF and chapter titles from nav/NCX, returns chapter XHTML cleaned to HTML. `popularNovels` is empty | search HTML → novels; `file.php?id=` ranged bytes → novel details / chapters / chapter HTML | C-009, `@libs/fetch` (needs `Response.arrayBuffer()`), `cheerio` | F-016 |
+| C-020 | `scripts/smoke-test-libgen.mjs` | Builds a small EPUB in memory (stored + deflated entries, nav titles, non-linear nav item, UTF-8) and runs the compiled libgenEpub bundle against a Range-capable fetch stub, plus a no-Range mirror error case | `.dist/plugins/english/libgenEpub.js` → pass/fail | C-019, C-013 (imported from it) | F-012, F-016 |
 | C-018 | `.github/workflows/release.yml` | Creates tag `vX.Y.Z` + GitHub Release (5-min timeout; notes from report changelog, attaches `.dist/plugins*.json`) when the project version is new | `docs/projectfullreport.md` version → release | C-010, C-014 | F-014 |
 
 ## 5. Data flow — how the system works
@@ -95,7 +99,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 2. Inject: copy `plugins/english/*.ts` → `base/plugins/english/`, `public/static/src/en/.` → `base/public/static/src/en/`.
 3. `npm run build:compile` (→ `base/.js/plugins/english/*.js`) and `npm run build:manifest` (→ `base/.dist/plugins.json`, includes all upstream plugins).
 4. `node scripts/rewrite-manifest.mjs`: delete `./.dist`; for each `plugins/english/<id>.ts` copy built `<id>.js` and `icon.png`; emit `plugins.json` + `plugins.min.json` with raw.githubusercontent URLs.
-5. `node scripts/smoke-test.mjs` (Novelpia + CMelle) and `node scripts/smoke-test-books.mjs` (Gutenberg, OpenChapter, Standard Ebooks); cheerio taken from `BASE_DIR`. (The Fenrir step was removed in 2.0.0.)
+5. `node scripts/smoke-test.mjs` (Novelpia + CMelle) and `node scripts/smoke-test-books.mjs` (Gutenberg, OpenChapter, Standard Ebooks; it ends by importing `smoke-test-libgen.mjs` for libgenEpub); cheerio taken from `BASE_DIR`. (The Fenrir step was removed in 2.0.0.)
 6. Bot commits `.dist` as `build: plugins` and pushes to `main`.
 
 **Release (after a successful "Build plugins" run, or manually):** `release.yml` reads `**Version:**` from `docs/projectfullreport.md`; if tag `v<version>` does not exist it creates the release at current `main` (so it includes the bot's `.dist` commit) with the matching changelog section as notes. Docs-only version bumps do not trigger a build, so start `release.yml` manually in that case.
@@ -108,6 +112,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 - HTML scrapers (C-001, C-003, C-005, C-007, C-008, C-004 listings): `fetchApi` → `cheerio` → map to Plugin types.
 - JSON-API sources (C-004 chapters; C-002 before removal): `fetchApi(...).json()` with retry/rate-limit handling.
 - Book sources (C-003, C-005, C-007): one HTML edition per book split into chapters; chapter path encodes the section index so `parseNovel` and `parseChapter` stay in sync.
+- Remote-EPUB reader (C-019): `RemoteZipReader` probes `Range: bytes=0-0`, reads the ZIP end-of-central-directory and central directory by range, then fetches and inflates only the requested entry (chapter paths carry the entry name). ZIP64, encrypted entries and mirrors without 206 are rejected with a readable error.
 - Auth-dependent (C-004 optional tokens; C-006 cookie before removal): values read from `storage` at call time.
 
 ## 6. Data models, APIs, configuration
@@ -123,6 +128,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | cmellesecondson | `/how-to-survive-as-the-second-son-of-a-mage-family-7/` (fixed single novel) | site-relative post path (via `toPath`) |
 | ~~fenrealmblabla~~ (removed 2.0.0) | `series/<slug>` | `<slug>[/<volume>]/<chapter-slug>~~<id>` (legacy bare-number paths repaired in `resolveUrl`) |
 | gutenberg | `<bookId>` (→ `/ebooks/<id>`) | `<bookId>/<headingIndex>` (single "Full text" chapter: `<bookId>/0` or `<bookId>/txt`) |
+| libgenEpub | `libgenepub:` + URL-encoded JSON `{editionId,fileId,md5,title,author,publisher,year,editionUrl}` | `libgenepub-chapter:` + URL-encoded JSON `{fileId,md5,editionUrl,entryName,chapterNumber}` |
 | novelpiaglobal | `/novel/<id>` | `/viewer/<episodeNo>` (parsed by `novelIdFromPath` / `episodeIdFromPath`) |
 | openchapter | `/<code>/<slug>` | `reader/<code>#pg<gutenbergId>:<headingIndex\|txt>` (fallback `reader/<code>[?q]`) |
 | ~~ranobeapp~~ (removed 2.0.0) | `/novel/<id>` | `/reader/<volumeId>` (one chapter per volume, EPUB-backed) |
@@ -135,6 +141,7 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 |---|---|---|
 | ~~fenrealmblabla~~ (removed 2.0.0) | `hideLocked` (Switch) | status, sort, genres (CheckboxGroup) |
 | gutenberg | — | sort, language (Pickers) |
+| libgenEpub | — | — |
 | novelpiaglobal | `loginAt`, `userKey`, `tKey` (Text, optional) | browse (Picker), tags (ExcludableCheckboxGroup) |
 | openchapter | — | category (Picker) |
 | ~~ranobeapp~~ (removed 2.0.0) | `cookie` (required), `epubUrl`, `includeImages` (Switch) | genre, tag, status (TextInput) |
@@ -164,7 +171,9 @@ Never hand-edit `.dist/`; it is deleted and regenerated on every build.
 | D-14 | Omit `cover` when a site has none (no `defaultCover`) | Upstream removed the helper; the app shows its own placeholder |
 | D-15 | Novelpia chapter requests forward the `USERKEY` cookie issued by the viewer page (user's own `userKey` setting wins) | The chapter ticket is bound to that cookie; without it the content API answers HTTP 400 (found via live check, 2.2.2). Runtimes without a shared cookie jar (Node, some app builds) need it sent explicitly |
 | D-16 | `timeout-minutes` on every workflow job; `build.yml` runs serialized (`concurrency: build`, `cancel-in-progress: false`) | A hung step must not burn the 360-min default; the build ends with a bot push to `main`, so overlapping runs could race and cancelling mid-commit is unsafe. Timeouts set ~10× the measured median (build 10, live-check 15, release 5 min) |
+| D-17 | libgenEpub reads the EPUB itself (HTTP Range + vendored pako) instead of a site HTML view | LibGen only offers files; this is the exception to D-9. Range requests avoid downloading whole books on a phone. Cost: depends on host `arrayBuffer()` and mirror Range support (KI-014) |
+| D-18 | `smoke-test-libgen.mjs` is chained from `smoke-test-books.mjs` instead of a new `build.yml` step | Keeps `.github/workflows` untouched (project rule: run CI Optimizer before editing workflows; not available in this session). Move to its own step when workflows are next reviewed |
 
 ## 8. Version this file reflects
 
-System description **v2.1.2** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)
+System description **v2.2.0** — plugin set: cmellesecondson 1.2.3, gutenberg 1.3.1, libgenEpub 0.3.0, novelpiaglobal 2.2.2, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1. (v1.0.0 baseline also had fenrealmblabla 1.1.3 and ranobeapp 1.2.0.)

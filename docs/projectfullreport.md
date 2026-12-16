@@ -1,9 +1,9 @@
 # Project Full Report — Blabla123
 
-**Version:** 2.1.2
+**Version:** 2.2.0
 **Last updated:** 2026-12-16
-**Reflects repo state:** `main` after v2.1.2 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
-**Companion file:** `docs/projectsystemdescription.md` (v2.1.2)
+**Reflects repo state:** `main` after v2.2.0 (release `v2.1.0` = `3fc27d9`; v2.0.0 = `ef06ff6`; v1.0.0 baseline = `c0fb196`)
+**Companion file:** `docs/projectsystemdescription.md` (v2.2.0)
 
 ---
 
@@ -15,8 +15,8 @@
 | Repo | https://github.com/dvhgg05-del/Blabla123 (public, default branch `main`) |
 | Purpose | Personal **LNReader plugin repository**: English novel/ebook scrapers, built by GitHub Actions with the upstream LNReader build env and published to `.dist/` for the app |
 | Manifest URL | `https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins.min.json` |
-| Current project version | **2.1.2** |
-| Plugins published | 6 (see §3); 2 removed in 2.0.0 |
+| Current project version | **2.2.0** |
+| Plugins published | 7 (see §3); 2 removed in 2.0.0 |
 | First commit | 2026-10-03 |
 | Last commit | 2026-12-16 |
 
@@ -31,6 +31,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
+| 2.2.0 | 2026-12-16 | Minor: new plugin `libgenEpub` 0.3.0 (F-016) imported from the owner's upload `libgen_epub_.zip` (v0.2.0, which did not parse) and fixed (KI-013); new smoke test `smoke-test-libgen.mjs`; published set now 7 plugins |
 | 2.1.2 | 2026-12-16 | Patch (CI only, no plugin changes): `timeout-minutes` on all 3 workflows (build 10, live-check 15, release 5), `concurrency` group `build` on `build.yml`; found by CI Optimizer review (KI-012) |
 | 2.1.1 | 2026-12-13 | Patch: first live-site check run; found and fixed Novelpia chapter reading (HTTP 400, missing anonymous `USERKEY` cookie) → novelpiaglobal 2.2.2 + regression test; live-check workflow now reports via annotations; temporary diagnostics workflow added and removed |
 | 2.1.0 | 2026-12-13 | Fix batch: known issues KI-001…KI-008 addressed. `defaultCover` removed from 3 plugins (cmellesecondson 1.2.3, novelpiaglobal 2.2.1, toastytranslations 1.2.1); CI pins upstream, ignores doc-only pushes, runs the ebook smoke test; new `live-check.yml` and `release.yml` workflows; placeholder files and stale branch deleted. Published set: cmellesecondson 1.2.3, gutenberg 1.3.1, novelpiaglobal 2.2.1, openchapter 2.2.1, standardebooks 2.1.1, toastytranslations 1.2.1 |
@@ -54,12 +55,19 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | F-009 | Plugin: Toasty Translations (`toastytranslations`) — catalogue, TOC, optional unlinked-post feed | Working | plugin 1.1.0 (2026-10-07) | v2.1.1 (live check 2026-12-13: 4/4 PASS) | — | C-008, C-009 | Current plugin v1.2.1 (2.1.0: `defaultCover` removed); no automated test (P-009) |
 | F-010 | CI build & publish pipeline (`build.yml` → upstream build env → `.dist` commit) | Working | 2026-10-03 (iterated through Oct) | v2.0.0 (run green 2026-12-13) | — | C-010, C-011, C-014, C-016 | Workflow "Build plugins"; since 2.1.0 upstream is pinned to `a01cc12…` and `docs/**` pushes are ignored (KI-003 fixed) 2.1.2: `timeout-minutes: 10` and `concurrency` group `build` (queued, never cancelled). |
 | F-011 | Manifest rewrite with icon cache-busting (`?v=<version>`) | Working | 2026-12-11 (`e19bba7`) | v1.0.0 | — | C-011 | Publishes only ids found in `plugins/english/*.ts` |
-| F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013 | Only toastytranslations has no test (P-009). 2.1.1 adds a Novelpia chapter regression test (anonymous `USERKEY` forwarded). Local run 2026-12-13: all pass |
+| F-012 | Compiled-bundle smoke tests (Novelpia + CMelle in `smoke-test.mjs`; ebook plugins in `smoke-test-books.mjs`; both run in CI since 2.1.0; Fenrir test removed 2.0.0) | Partial | 2026-10-03 (Novelpia), 2026-10-25 (Fenrir), 2026-12-09 (books, `94e8c1e`) | v1.0.0 | — | C-012, C-013, C-020 | Only toastytranslations has no test (P-009). 2.1.1 adds a Novelpia chapter regression test (anonymous `USERKEY` forwarded). Local run 2026-12-13: all pass. 2.2.0 adds `smoke-test-libgen.mjs` (libgenEpub: in-memory EPUB served over stubbed HTTP Range), chained from `smoke-test-books.mjs` |
 | F-013 | Project memory docs (`/docs` + `whole structure and format/structure.md`) | Working | v1.0.0 (2026-12-13) | v2.1.0 | — | C-015 | Created in this session |
 | F-014 | Release automation (`release.yml`: tag + GitHub Release from the version in this file, attaches `plugins*.json`) | Working | v2.1.0 (2026-12-13) | v2.1.0 (created release `v2.1.0` with `plugins*.json` assets) | — | C-018 | Runs after each successful build or manually; skips if the tag exists 2.1.2: `timeout-minutes: 5`. |
 | F-015 | Manual live-site check (`live-check.yml` → upstream `check:plugin` for each plugin) | Working | v2.1.0 (2026-12-13) | v2.1.1 (ran 2026-12-13; report published as job annotations) | — | C-017 | Run logs are on a host the doc-session sandbox cannot reach, hence annotations. openchapter reports INCONCLUSIVE (KI-011) 2.1.2: `timeout-minutes: 15`. |
+| F-016 | Plugin: LibGen EPUB (`libgenEpub`) — search-only (browse list is empty), reads an EPUB remotely via HTTP Range + vendored inflate, chapters from the EPUB spine/nav titles | Partial | v2.2.0 (2026-12-16; plugin 0.3.0, ported from upload 0.2.0) | v2.2.0 (upstream compile + `smoke-test-libgen.mjs` pass locally; CI run, live site and in-app behaviour NOT yet verified: KI-014, P-013) | — | C-019, C-020, C-009 | Current plugin v0.3.0. No filters/settings. Needs a mirror that answers `Range` with 206 and an app build whose `fetchApi` response exposes `arrayBuffer()` (KI-014). `popularNovels` returns `[]` (KI-015) |
 
 ## 4. Changelog
+
+### v2.2.0 — 2026-12-16
+- **Added:** plugin `libgenEpub` 0.3.0 (`plugins/english/libgenEpub.ts`, icon `public/static/src/en/libgenEpub/icon.png` resized 128→96 px); `scripts/smoke-test-libgen.mjs` (run via an `import` at the end of `smoke-test-books.mjs`, so `build.yml` is unchanged).
+- **Changed:** source ported from the uploaded compiled `libgenEpub.js` (0.2.0) to TypeScript (`implements Plugin.PluginBase`, `export default`, class fields); version 0.2.0 → 0.3.0.
+- **Fixed:** KI-013 (upload could not run: duplicated tail after `module.exports`, undefined `chapter` in `parseNovel`, `TextDsecoder` typo, stray debug text in the summary, `@libs/defaultCover` import, `for…of` over `Map.entries()` that is empty after the ES5 compile).
+- **Removed:** nothing from the repo. Not imported from the zip: `configure.py`, `plugins.min.json`, duplicate `icon.png` (R-008).
 
 ### v2.1.2 — 2026-12-16
 - **Added:** `timeout-minutes` on `build.yml` (10), `live-check.yml` (15), `release.yml` (5); `concurrency` group `build` (`cancel-in-progress: false`) on `build.yml`.
@@ -132,6 +140,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | R-003 | Plugin `fenrealmblabla` (Fenrir Realm, F-002/F-003) incl. Fenrir smoke test + CI step | 2.0.0 (2026-12-13) | Removed at owner's request | Last working: plugin 1.1.3 @ commit `c0fb196`. Restore: `git checkout c0fb196 -- plugins/english/fenrealmblabla.ts public/static/src/en/fenrealmblabla scripts/smoke-test-fenrealmblabla.mjs`, then re-add the "Smoke-test the fenrealmblabla bundle" step to `build.yml` (`BASE_DIR: ${{ github.workspace }}/base`, `run: node scripts/smoke-test-fenrealmblabla.mjs`) |
 | R-004 | Plugin `ranobeapp` (Ranobe, F-007) | 2.0.0 (2026-12-13) | Removed at owner's request | Last working: plugin 1.2.0 @ commit `c0fb196`. Restore: `git checkout c0fb196 -- plugins/english/ranobeapp.ts public/static/src/en/ranobeapp` |
 | R-002 | Novelpia Global 2.0.0–2.2.0 line (superseded, not deleted as a feature) | 2026-10-03 (`b83d3a3` re-uploaded 1.4.0, then 1.6.0/1.7.0) | Reason not recorded in commits | Source: `git show 5da0fbd:plugins/english/novelpiaglobal.ts` (2.0.0), `226fa85` (2.2.0). Current line is 1.7.0 |
+| R-008 | Not imported from `libgen_epub_.zip`: `configure.py`, `plugins.min.json` (placeholder URLs `YOUR_GITHUB_USER/YOUR_REPO`), root `icon.png` / `libgenEpub.js` layout, `__test` export hook | 2.2.0 (2026-12-16) | The zip was a standalone one-plugin repo; this repo's `rewrite-manifest.mjs` already generates the manifest from `plugins/english/*.ts` | Original zip is the owner's upload (not in git). Plugin logic is fully in `plugins/english/libgenEpub.ts` |
 
 ## 6. Known issues and regressions
 
@@ -149,6 +158,9 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | KI-010 | ✅ **Fixed in 2.1.1** — Novelpia chapter reading failed (HTTP 400) when no own session is configured | Readers could not open chapters unless the app happened to attach the cookie | Root cause and fix in §4 v2.1.1. Verified live 2026-12-13: parseChapter PASS (2415 chars) |
 | KI-011 | openchapter live check is INCONCLUSIVE | Not a plugin fault: upstream's checker (Node HEAD request, custom UA) cannot connect, while `curl` with a normal UA gets HTTP 200 (57 KB page) from the same runner | Plugin logic is covered by the real-page smoke test (in CI). A true live check would need a different client; low priority |
 | KI-012 | ✅ **Fixed in 2.1.2** — workflows had no `timeout-minutes` (hung step = 360 min default) and `build.yml` had no `concurrency` group (two overlapping builds could race on the bot `git push` to `main`) | Wasted runner minutes; possible failed or lost `.dist` commit | Found by CI Optimizer `ci_check.py` + manual review. Actions stay pinned by tag (`@v4`), allowed by the checker; SHA-pinning is optional (P-012) |
+| KI-013 | ✅ **Fixed in 2.2.0** — uploaded `libgenEpub.js` 0.2.0 was broken: leftover duplicated tail after `module.exports` (SyntaxError), `parseNovel` returned undefined `chapter` instead of `chapters`, `TextDsecoder` typo (TextDecoder never used), stray text `status check, all good I guess.` in the summary, `@libs/defaultCover` import (KI-002), `for…of` over `Map.entries()` (empty after ES5 compile, so chapter titles fell back to file names), 128×128 icon | Plugin could not load / read | Fixed during import; covered by `smoke-test-libgen.mjs` |
+| KI-014 | libgenEpub depends on host behaviour that is only verified against stubs: `fetchApi` response must expose `arrayBuffer()`, `Range` must give 206 + readable `Content-Range`, `file.php?id=` must serve the EPUB without an interstitial/anti-bot page | Plugin may fail in the app or for some files with a clear error message | Open; see P-013 |
+| KI-015 | libgenEpub `popularNovels` always returns `[]` (search only) | Empty browse screen; upstream `live-check` will report FAIL for popularNovels | By design of the import; not changed in 2.2.0 |
 
 ## 7. Pending tasks
 
@@ -166,6 +178,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | P-009 | Add a smoke test for toastytranslations (needs a saved real page; sandbox cannot fetch sites) | Low | F-012 |
 | P-011 | ✅ Done 2.1.2 — add timeouts to all workflows and a `concurrency` group to `build.yml` | Medium | KI-012, F-010, F-014, F-015 |
 | P-012 | Optional: pin `actions/checkout` and `actions/setup-node` to commit SHAs instead of `@v4` | Low | KI-012 |
+| P-013 | Verify libgenEpub for real: install in the app, search, open a book, read a chapter; note KI-014 outcome and update F-016 (run `live-check.yml` for `libgenEpub` too; expect popularNovels FAIL, KI-015) | Medium | F-016, KI-014, KI-015 |
 
 ## 8. Modules
 
@@ -174,6 +187,7 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | cmellesecondson | `plugins/english/cmellesecondson.ts` (589 lines) | Single-novel source for a WordPress blog translation |
 | ~~fenrealmblabla~~ **(REMOVED in 2.0.0)** | `plugins/english/fenrealmblabla.ts` (1447) — deleted | Fenrir Realm JSON API source with encrypted-chapter support |
 | gutenberg | `plugins/english/gutenberg.ts` (618) | Project Gutenberg catalogue and online-HTML reader |
+| libgenEpub | `plugins/english/libgenEpub.ts` (448) | LibGen search + remote EPUB reader (HTTP Range, vendored inflate) |
 | novelpiaglobal | `plugins/english/novelpiaglobal.ts` (1086) | Novelpia Global rankings/listings/tags/episodes |
 | openchapter | `plugins/english/openchapter.ts` (711) | OpenChapter public-domain books via Gutenberg editions |
 | ~~ranobeapp~~ **(REMOVED in 2.0.0)** | `plugins/english/ranobeapp.ts` (1232) — deleted | Ranobe library with EPUB-backed volumes (cookie required) |
@@ -182,6 +196,6 @@ History before 1.0.0 is not versioned at project level; it is reconstructed per 
 | Icons | `public/static/src/en/<id>/icon.png` | One 96x96 PNG per plugin |
 | CI workflows | `.github/workflows/build.yml`, `live-check.yml`, `release.yml` | Build/publish/smoke-test/bot-commit `.dist`; manual live-site check; auto release by project version |
 | Manifest rewriter | `scripts/rewrite-manifest.mjs` | Builds this repo's own `plugins.json` / `plugins.min.json` |
-| Smoke tests | `scripts/smoke-test.mjs`, `smoke-test-books.mjs`, `scripts/fixtures/` (`smoke-test-fenrealmblabla.mjs` removed in 2.0.0) | Compiled-bundle tests with stubbed network / saved pages |
+| Smoke tests | `scripts/smoke-test.mjs`, `smoke-test-books.mjs`, `smoke-test-libgen.mjs`, `scripts/fixtures/` (`smoke-test-fenrealmblabla.mjs` removed in 2.0.0) | Compiled-bundle tests with stubbed network / saved pages |
 | Published output | `.dist/` | Generated artifacts the LNReader app downloads |
 | Docs | `docs/`, `whole structure and format/structure.md` | Project memory and LNReader plugin-format reference |
