@@ -340,7 +340,7 @@ class LibGenEpubPlugin implements Plugin.PluginBase {
   id = 'libgenEpub';
   name = 'LibGen EPUB (filtered)';
   site = SITE;
-  version = '0.3.0';
+  version = '0.3.1';
   icon = 'src/en/libgenEpub/icon.png';
   readerCache: Map<string, Promise<any>> = new Map();
 
