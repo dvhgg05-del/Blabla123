@@ -22,9 +22,9 @@
     "name": "LibGen EPUB (filtered)",
     "site": "https://libgen.li",
     "lang": "English",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "url": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/plugins/english/libgenEpub.js",
-    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/libgenEpub/icon.png?v=0.3.4"
+    "iconUrl": "https://raw.githubusercontent.com/dvhgg05-del/Blabla123/main/.dist/static/src/en/libgenEpub/icon.png?v=0.3.5"
   },
   {
     "id": "novelpiaglobal",
